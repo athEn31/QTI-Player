@@ -1,0 +1,261 @@
+.qti-player-container {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.qti-player-header {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #eee;
+}
+
+.qti-timer {
+    background: #f8f9fa;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border-color);
+}
+
+.qti-timer.low {
+    color: #d93025;
+    background-color: #fce8e6;
+    border-color: #f5c2c7;
+}
+
+.qti-content {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    margin-bottom: 3rem;
+}
+
+.submit-btn {
+    display: block;
+    margin: 0 auto;
+    width: 200px;
+}
+
+.qti-results.correct {
+    background: #f1f8e9;
+    border-color: #c8e6c9;
+}
+
+.qti-results.correct .score-display {
+    color: #2e7d32;
+}
+
+.qti-results.incorrect {
+    background: #fdeaea;
+    border-color: #fbcaca;
+}
+
+.qti-results.incorrect .score-display {
+    color: #d93025;
+}
+
+.qti-results.incorrect h4 {
+    color: #c5221f;
+}
+
+.qti-results {
+    text-align: center;
+    padding: 1.25rem;
+    border-radius: 12px;
+    border: 1px solid transparent;
+}
+
+.score-display {
+    font-size: 1.5rem;
+    font-weight: bold;
+    margin: 0.5rem 0 1.5rem;
+}
+
+.interaction-container {
+    margin: 1.5rem 0;
+}
+
+.prompt {
+    margin-bottom: 1rem;
+    font-weight: 500;
+}
+
+.choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.interaction-container.horizontal .choice-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.interaction-container.horizontal .simple-choice {
+    flex: 1;
+    min-width: 150px;
+}
+
+.simple-choice {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition);
+    background: white;
+}
+
+.simple-choice:hover {
+    background-color: #f8f9fa;
+    border-color: var(--primary);
+}
+
+.simple-choice.selected {
+    background-color: #e8f0fe;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.choice-radio {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    margin-right: 1rem;
+    flex-shrink: 0;
+    position: relative;
+}
+
+.simple-choice.selected .choice-radio {
+    border-color: var(--primary);
+}
+
+.simple-choice.selected .choice-radio::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    background-color: var(--primary);
+    border-radius: 50%;
+}
+
+.qti-text-input {
+    display: block;
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 1rem;
+    transition: var(--transition);
+}
+
+.qti-text-input.inline {
+    display: inline-block;
+    vertical-align: middle;
+    padding: 0.4rem 0.6rem;
+    margin: 0 0.2rem;
+    width: auto;
+    border-color: #bcd;
+    background-color: #f0f7ff;
+}
+
+.qti-text-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.1);
+}
+
+.interaction-choice {
+    margin-top: 1.5rem;
+}
+
+/* Base styles for QTI elements inside rendered content */
+.qti-content choiceInteraction {
+    display: block;
+    margin-top: 1.5rem;
+}
+
+.qti-content simpleChoice {
+    display: flex;
+    align-items: center;
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+/* Hide raw QTI tags that are rendered via dangerouslySetInnerHTML */
+.qti-rendered-body qti-choice-interaction,
+.qti-rendered-body qti-text-entry-interaction,
+.qti-rendered-body qti-media-interaction,
+.qti-rendered-body qti-object,
+.qti-rendered-body qti-assessment-item,
+.qti-rendered-body qti-item-body,
+.qti-rendered-body qti-prompt,
+.qti-rendered-body qti-simple-choice,
+.qti-rendered-body qti-response-processing,
+.qti-rendered-body qti-response-declaration,
+.qti-rendered-body qti-outcome-declaration,
+.qti-rendered-body qti-modal-feedback,
+.qti-rendered-body choiceInteraction,
+.qti-rendered-body textEntryInteraction,
+.qti-rendered-body mediaInteraction,
+.qti-rendered-body object,
+.qti-rendered-body assessmentItem,
+.qti-rendered-body itemBody,
+.qti-rendered-body prompt,
+.qti-rendered-body simpleChoice {
+    display: none !important;
+}
+
+.qti-media-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 1.5rem 0;
+    max-width: 100%;
+}
+
+.qti-media-container img {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.interactions-layer {
+    margin-top: 2rem;
+}
+
+.modal-feedback-display {
+    margin-top: 2.5rem;
+    padding-top: 2rem;
+    border-top: 2px dashed var(--border-color);
+    animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.feedback-item {
+    margin-bottom: 2rem;
+}

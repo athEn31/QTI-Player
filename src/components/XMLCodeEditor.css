@@ -1,0 +1,110 @@
+.xml-code-editor-container {
+    display: flex;
+    background-color: #fafafa;
+    border-radius: 8px;
+    border: 1px solid #dadce0;
+    overflow: hidden;
+    height: 100%;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
+    font-size: 0.9rem;
+    position: relative;
+    line-height: 1.6;
+}
+
+.xml-code-editor-container.read-only {
+    background-color: #fcfdfe;
+}
+
+.line-numbers-gutter {
+    background-color: #f1f3f4;
+    border-right: 1px solid #dadce0;
+    padding: 1.5rem 0.5rem;
+    text-align: right;
+    min-width: 45px;
+    color: #9aa0a6;
+    user-select: none;
+    overflow-y: hidden;
+    font-size: inherit;
+    /* Use container font size */
+}
+
+.line-number {
+    height: 1.6em;
+    /* Exactly matching line-height */
+}
+
+.line-number.has-error {
+    color: #d93025;
+    background-color: #fce8e6;
+    font-weight: 700;
+}
+
+.editor-workspace {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+}
+
+.highlight-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    overflow: hidden;
+    padding: 1.5rem 0;
+}
+
+.highlight-line {
+    height: 1.6em;
+    width: 100%;
+}
+
+.highlight-line.error-highlight {
+    background-color: rgba(217, 48, 37, 0.08);
+    border-left: 3px solid #d93025;
+}
+
+.xml-input,
+.xml-display {
+    flex: 1;
+    margin: 0;
+    padding: 1.25rem 1.5rem;
+    /* Adjusted vertical padding slightly to ensure alignment if needed */
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+    border: none;
+    outline: none;
+    background: transparent;
+    overflow: auto;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre !important;
+    tab-size: 4;
+    position: relative;
+    z-index: 1;
+}
+
+.xml-input {
+    resize: none;
+    color: #3c4043;
+    width: 100%;
+}
+
+.xml-display code {
+    font-family: inherit;
+    color: #3c4257;
+}
+
+/* For read-only mode in GeneratePage where wrapping is required */
+.builder-column .xml-code-editor-container .xml-display,
+.builder-column .xml-code-editor-container .xml-display code {
+    white-space: pre-wrap !important;
+    word-break: break-all !important;
+}
+
+.xml-code-editor-container.read-only .line-numbers-gutter {
+    background-color: #f8f9fa;
+}

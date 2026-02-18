@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item 
+  xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" 
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0_v1p0.xsd" 
+  identifier="G5_Volume_Q01" 
+  title="Volume Calculation" 
+  adaptive="false" 
+  time-dependent="false">
+
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float">
+    <qti-correct-response>
+      <qti-value>27</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+
+  <qti-modal-feedback outcome-identifier="FEEDBACK" identifier="INCORRECT_SOLUTION" show-hide="show" title="Solution">
+    <div class="stimulus-content" style="text-align:center;">
+
+      <!-- Correct Answer (same) -->
+      <div style="margin:10px auto 12px; text-align:left; border-radius:18px; border:1px solid #d7f0ea; background:linear-gradient(135deg,#f1fbf8 0%,#ffffff 70%); box-shadow:0 12px 24px rgba(20,90,79,0.08); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial; overflow:hidden;">
+        <div style="padding:12px 16px; background:linear-gradient(90deg,#145a4f 0%,#1f7a6b 55%,#2a9d8f 100%); color:#fff; display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:0.2px;">
+          <span aria-hidden="true" style="display:inline-flex; width:22px; height:22px;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M20 6L9 17l-5-5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          Correct Answer
+        </div>
+
+        <div style="padding:14px 16px; color:#1f2a44; font-size:16px;">
+          <b>Answer:</b> <math xmlns="http://www.w3.org/1998/Math/MathML" style="vertical-align:0.005em;"><mn mathvariant="bold">27</mn></math>
+        </div>
+      </div>
+
+      <!-- Solution (same) -->
+      <div style="margin:0 auto 10px; text-align:left; border-radius:18px; border:1px solid #dbe7ff; background:linear-gradient(135deg,#eef6ff 0%,#f6f2ff 55%,#ffffff 100%); box-shadow:0 12px 24px rgba(29,59,122,0.08); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial; overflow:hidden;">
+        <div style="padding:12px 16px; background:linear-gradient(90deg,#2b4ea2 0%,#4b63c6 55%,#6a5bd6 100%); color:#fff; display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:0.2px;">
+          <span aria-hidden="true" style="display:inline-flex; width:22px; height:22px;">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path d="M7 3h7l4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" stroke="#ffffff" stroke-width="2"/>
+              <path d="M14 3v5h5" stroke="#ffffff" stroke-width="2"/>
+              <path d="M8 13h8M8 17h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          Solution
+        </div>
+
+
+        <div style="padding:14px 16px; color:#1f2a44; font-size:15px; line-height:1.7;">
+          <!-- Concept -->
+          <div style="border-radius:14px; border:1px solid #e7efff; background:#fff; padding:12px; margin-bottom:12px;">
+            <div style="font-weight:900; color:#1d3b7a; margin-bottom:4px;">Concept</div>
+            <p>The volume of a rectangular prism is found by multiplying its three dimensions:<br/>
+            <b>Volume = Length × Width × Height</b></p>
+          </div>
+
+          <!-- Explanation -->
+          <div style="border-radius:14px; border:1px solid #e7efff; background:#fff; padding:12px; margin-bottom:12px;">
+            <div style="font-weight:900; color:#1d3b7a; margin-bottom:4px;">Explanation</div>
+            <p>This shape is a cube, so all 3 sides are the same.</p>
+            <ul>
+              <lo>Length = Width = Height = <b><math xmlns="http://www.w3.org/1998/Math/MathML" style="vertical-align:0.005em;"><mn>3</mn></math> inches</b></lo>
+            </ul>
+            <p>Multiply the three dimensions to find the volume:</p>
+            <p style="display:flex; justify-content:left; font-size:16px; margin-left:27px;"><math xmlns="http://www.w3.org/1998/Math/MathML"><mtable class="tml-jot tml-abut tml-aligned"  columnalign="right left"><mtr><mtd style="text-align:-webkit-right;"><mtext>Volume</mtext></mtd><mtd style="text-align:-webkit-left;"><mo>=</mo><mn>3</mn><mo>&#xA0;</mo><mtext>inches</mtext><mo>&#xA0;</mo><mo>&#xd7;</mo><mo>&#xA0;</mo><mn>3</mn><mo>&#xA0;</mo><mtext>inches</mtext><mo>&#xA0;</mo><mo>&#xd7;</mo><mo>&#xA0;</mo><mn>3</mn><mo>&#xA0;</mo><mtext>inches</mtext></mtd></mtr><mtr><mtd style="text-align:-webkit-right;"><mrow/></mtd><mtd style="text-align:-webkit-left;"><mo>=</mo><mn>27</mn><mo>&#xA0;</mo><mtext>cubic</mtext><mo>&#xA0;</mo><mtext>inches</mtext></mtd></mtr></mtable></math></p>
+
+            <p>So, the volume is <b><math xmlns="http://www.w3.org/1998/Math/MathML" style="vertical-align:0.005em;"><mn mathvariant="bold">27</mn></math> cubic inches</b>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </qti-modal-feedback>
+
+  <qti-item-body>
+    <p>For a special proposal, Kevin bought a ring that came in a small, cube-shaped jewelry box. Each edge of the box measures 3 inches long.</p>
+    <p>What is the volume of the jewelry box?</p>
+    <p>
+      <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="5"/> cubic inches
+    </p>
+  </qti-item-body>
+
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-equal tolerance-mode="exact">
+          <qti-variable identifier="RESPONSE"/>
+          <qti-correct identifier="RESPONSE"/>
+        </qti-equal>
+        <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+        <qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">INCORRECT_SOLUTION</qti-base-value></qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>

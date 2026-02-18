@@ -1,0 +1,177 @@
+.landing-container {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background-image: radial-gradient(circle at 50% 50%, #ffffff 0%, #f1f3f4 100%);
+}
+
+.landing-header {
+    text-align: center;
+    margin-bottom: 4rem;
+}
+
+.landing-header h1 {
+    font-size: 3.5rem;
+    background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.5rem;
+}
+
+.landing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 2.5rem;
+    width: 100%;
+    max-width: 1000px;
+}
+
+.landing-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+    padding: 3rem 2rem;
+}
+
+.card-icon {
+    font-size: 4rem;
+    margin-bottom: 1.5rem;
+    transition: transform 0.3s ease;
+}
+
+.landing-card:hover .card-icon {
+    transform: scale(1.1) rotate(5deg);
+}
+
+.landing-card h2 {
+    font-size: 2rem;
+    margin-bottom: 1rem;
+}
+
+.landing-card p {
+    font-size: 1.1rem;
+    margin-bottom: 2rem;
+    flex-grow: 1;
+}
+
+.landing-footer {
+    margin-top: 5rem;
+    color: var(--text-sub);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 768px) {
+    .landing-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .landing-header h1 {
+        font-size: 2.5rem;
+    }
+}
+
+/* Logo & Branding */
+.logo-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.app-logo {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+}
+
+/* Updated Header */
+.landing-header h1 {
+    margin-bottom: 0.5rem;
+}
+
+/* Footer Styling */
+.landing-footer {
+    width: 100%;
+    max-width: 1000px;
+    margin-top: 5rem;
+    border-top: 1px solid #e1e4e8;
+    padding-top: 3rem;
+    padding-bottom: 2rem;
+}
+
+.footer-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.footer-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.footer-logo {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+}
+
+.footer-brand h3 {
+    font-size: 1.5rem;
+    color: #3c4043;
+    font-weight: 700;
+    margin: 0;
+}
+
+.footer-address {
+    text-align: right;
+    color: #5f6368;
+    line-height: 1.6;
+}
+
+.footer-address p {
+    margin: 0;
+}
+
+.contact-email {
+    margin-top: 0.5rem !important;
+    font-weight: 500;
+    color: #1a73e8;
+}
+
+.footer-copyright {
+    text-align: center;
+    color: #9aa0a6;
+    font-size: 0.85rem;
+    margin-top: 2rem;
+    width: 100%;
+}
+
+@media (max-width: 768px) {
+    .footer-content {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .footer-address {
+        text-align: center;
+    }
+
+    .footer-brand {
+        align-items: center;
+    }
+}
