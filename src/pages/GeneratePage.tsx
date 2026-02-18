@@ -129,7 +129,7 @@ const GeneratePage: React.FC = () => {
                     <div className="premium-card">
                         <div className="header-with-actions">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                <img src="/src/assets/logo.png" alt="Logo" style={{ height: '32px', width: 'auto' }} />
+                                <img src="/logo.png" alt="Logo" style={{ height: '32px', width: 'auto' }} />
                                 <h1>QTI 3.0 Item Builder</h1>
                             </div>
                             <button className="btn-secondary" onClick={() => setState(INITIAL_STATE)}>Reset</button>

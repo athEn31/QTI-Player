@@ -36,7 +36,7 @@ const RenderPage: React.FC = () => {
             <div className="editor-section">
                 <div className="section-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <img src="/src/assets/logo.png" alt="Logo" style={{ height: '28px', width: 'auto' }} />
+                        <img src="/logo.png" alt="Logo" style={{ height: '28px', width: 'auto' }} />
                         <h2>QTI XML Source</h2>
                     </div>
                     <button className="btn-primary" onClick={handlePreview}>Preview Render</button>

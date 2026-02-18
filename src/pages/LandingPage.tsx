@@ -9,7 +9,7 @@ const LandingPage: React.FC = () => {
     <div className="landing-container">
       <header className="landing-header">
         <div className="logo-container">
-          <img src="/src/assets/logo.png" alt="QTI Elite Logo" className="app-logo" />
+          <img src="/logo.png" alt="QTI Elite Logo" className="app-logo" />
           <h1>QTI Player & Generator</h1>
         </div>
         <p>The elite platform for rendering and creating assessment content.</p>
@@ -34,7 +34,7 @@ const LandingPage: React.FC = () => {
       <footer className="landing-footer">
         <div className="footer-content">
           <div className="footer-brand">
-            <img src="/src/assets/logo.png" alt="QTI Elite Logo" className="footer-logo" />
+            <img src="/logo.png" alt="QTI Elite Logo" className="footer-logo" />
             <h3>QTI Elite</h3>
           </div>
           <div className="footer-address">
