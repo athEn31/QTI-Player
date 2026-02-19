@@ -3,6 +3,7 @@ import { parseQTI } from '../utils/QTIParser';
 import QTIPlayer from '../components/QTIPlayer';
 import './RenderPage.css';
 import XMLCodeEditor from '../components/XMLCodeEditor';
+import AdBanner from '../components/AdBanner';
 
 const RenderPage: React.FC = () => {
     const [qtiCode, setQtiCode] = useState<string>('');
@@ -64,6 +65,9 @@ const RenderPage: React.FC = () => {
                     )}
                 </div>
             </div>
+
+            {/* Ad unit shown below the preview */}
+            <AdBanner slot="3333333333" format="rectangle" />
         </div>
     );
 };

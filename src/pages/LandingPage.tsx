@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import './LandingPage.css';
+import AdBanner from '../components/AdBanner';
 
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -31,6 +32,11 @@ const LandingPage: React.FC = () => {
         </div>
       </main>
 
+      {/* ── Landing Page Ad (below hero cards) ── */}
+      <div style={{ maxWidth: '960px', margin: '0 auto', padding: '0 1.5rem' }}>
+        <AdBanner slot="1111111111" format="horizontal" />
+      </div>
+
       <footer className="landing-footer">
         <div className="footer-content">
           <div className="footer-brand">
@@ -44,6 +50,8 @@ const LandingPage: React.FC = () => {
             <p className="contact-email">contact@qtielite.com</p>
           </div>
         </div>
+        {/* ── Footer Ad ── */}
+        <AdBanner slot="2222222222" format="horizontal" style={{ marginBottom: '0.5rem' }} />
         <div className="footer-copyright">
           <p>&copy; 2026 QTI Elite. Powered by advanced rendering technology.</p>
         </div>

@@ -8,6 +8,7 @@ import InlineChoiceBuilder from '../components/builders/InlineChoiceBuilder';
 import HotspotBuilder from '../components/builders/HotspotBuilder';
 import OrderBuilder from '../components/builders/OrderBuilder';
 import XMLCodeEditor from '../components/XMLCodeEditor';
+import AdBanner from '../components/AdBanner';
 
 const INITIAL_STATE: BuilderState = {
     common: {
@@ -250,6 +251,8 @@ const GeneratePage: React.FC = () => {
                     </div>
                 </div>
             </div>
+            {/* Ad unit below the builder */}
+            <AdBanner slot="4444444444" format="horizontal" style={{ padding: '0 1rem' }} />
         </div>
     );
 };
