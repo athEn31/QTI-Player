@@ -65,6 +65,27 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
+    const renderMCQInteraction = (interaction: any, index: number) => {
+        const id = interaction.data.responseIdentifier;
+        const orientation = interaction.data.orientation || 'vertical';
+        return (
+            <div key={index} className={`interaction-container ${orientation}`}>
+                <div className="choice-list">
+                    {interaction.data.choices.map((choice: any) => (
+                        <div
+                            key={choice.identifier}
+                            className={`simple-choice ${responses[id] === choice.identifier ? 'selected' : ''}`}
+                            onClick={() => !submitted && setResponses({ ...responses, [id]: choice.identifier })}
+                        >
+                            <span className="choice-radio"></span>
+                            <div dangerouslySetInnerHTML={{ __html: choice.content }} />
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    };
+
     const renderContentWithInteractions = () => {
         const rawHTML = data.itemBody[0].content;
         let processedHTML = rawHTML;
@@ -75,10 +96,10 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             const type = interaction.type.toLowerCase();
             // Match both self-closing and block-level tags with children
             const regex = new RegExp(
-                `<qti-${type}[^>]*response-identifier="${id}"[^>]*>([\\s\\S]*?)<\/qti-${type}>|` +
-                `<qti-${type}[^>]*response-identifier="${id}"[^>]*\/>|` +
-                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*>([\\s\\S]*?)<\/${interaction.type}>|` +
-                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*\/>`,
+                `<qti-${type}[^>]*response-identifier="${id}"[^>]*>([\\s\\S]*?)<\\/qti-${type}>|` +
+                `<qti-${type}[^>]*response-identifier="${id}"[^>]*\\/>|` +
+                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*>([\\s\\S]*?)<\\/${interaction.type}>|` +
+                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*\\/>`,
                 'g'
             );
             processedHTML = processedHTML.replace(regex, `__INTERACTION_${id}__`);
@@ -93,8 +114,13 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
                 if (interaction) {
                     const type = interaction.type.toLowerCase();
+                    const isMCQ = type.includes('choice-interaction') || type.includes('choiceinteraction');
                     const isText = type.includes('text-entry-interaction') || type.includes('textentryinteraction');
                     const isMedia = type.includes('media-interaction') || type.includes('mediainteraction') || type === 'object';
+
+                    if (isMCQ) {
+                        return renderMCQInteraction(interaction, index);
+                    }
 
                     if (isText) {
                         return (
@@ -129,8 +155,6 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                             );
                         }
                     }
-                    // For MCQ and others that are usually blocks, we can decide to keep them in the layer or render here
-                    // If we want them here, we'd need to handle block/inline distinction
                 }
                 // If we found a marker but no matching interaction component to render,
                 // we should return null to hide the marker itself.
@@ -164,39 +188,6 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             <div className="qti-content">
                 <div className="qti-rendered-body">
                     {renderContentWithInteractions()}
-                </div>
-
-                <div className="interactions-layer">
-                    {data.interactions.map((interaction: any, idx: number) => {
-                        const isMCQ = interaction.type.includes('choice-interaction') || interaction.type.includes('choiceinteraction');
-                        const isText = interaction.type.includes('text-entry-interaction') || interaction.type.includes('textentryinteraction');
-                        // We only render block-level interactions in the layer if they weren't rendered inline
-                        // For now, let's treat MCQ as block-only and Text as inline-only
-                        if (isMCQ) {
-                            const orientation = interaction.data.orientation || 'vertical';
-                            return (
-                                <div key={idx} className={`interaction-container ${orientation}`}>
-                                    <div className="choice-list">
-                                        {interaction.data.choices.map((choice: any) => (
-                                            <div
-                                                key={choice.identifier}
-                                                className={`simple-choice ${responses[interaction.data.responseIdentifier] === choice.identifier ? 'selected' : ''}`}
-                                                onClick={() => !submitted && setResponses({ ...responses, [interaction.data.responseIdentifier]: choice.identifier })}
-                                            >
-                                                <span className="choice-radio"></span>
-                                                <div dangerouslySetInnerHTML={{ __html: choice.content }} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        }
-                        // Text interactions are now rendered inline by renderContentWithInteractions
-                        if (isText) {
-                            return null; // Do not render text inputs here
-                        }
-                        return null;
-                    })}
                 </div>
             </div>
 

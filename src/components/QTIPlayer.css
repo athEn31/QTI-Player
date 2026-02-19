@@ -28,7 +28,7 @@
 }
 
 .qti-content {
-    font-size: 1.1rem;
+    font-size: 15px;
     line-height: 1.6;
     margin-bottom: 3rem;
 }
@@ -233,9 +233,7 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.interactions-layer {
-    margin-top: 2rem;
-}
+
 
 .modal-feedback-display {
     margin-top: 2.5rem;
