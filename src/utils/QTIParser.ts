@@ -239,7 +239,7 @@ export const parseQTI = (xml: string): QTIData => {
     if (assessmentTest) {
         const testTitle = assessmentTest.getAttribute('title') || 'Untitled Test';
         const sections = getTags(assessmentTest, 'assessment-section').concat(getTags(assessmentTest, 'assessmentSection'));
-        const parsedSections: QTIData['assessmentTest']['sections'] = [];
+        const parsedSections: NonNullable<QTIData['assessmentTest']>['sections'] = [];
         const items: QTIData[] = [];
 
         const normalizedSections = sections.length > 0 ? sections : [assessmentTest];
