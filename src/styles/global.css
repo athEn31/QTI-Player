@@ -1,15 +1,15 @@
 :root {
-  --primary: #4285f4;
-  --primary-hover: #357ae8;
-  --bg-color: #f8f9fa;
+  --primary: #1f6feb;
+  --primary-hover: #1a5fd1;
+  --bg-color: #f6f7fb;
   --card-bg: #ffffff;
-  --text-main: #3c4043;
-  --text-sub: #70757a;
-  --border-color: #dadce0;
-  --shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
-  --shadow-hover: 0 4px 8px 3px rgba(60, 64, 67, 0.15), 0 1px 3px 0 rgba(60, 64, 67, 0.3);
-  --radius: 8px;
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --text-main: #1f2937;
+  --text-sub: #6b7280;
+  --border-color: #e5e7eb;
+  --shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.12);
+  --radius: 10px;
+  --transition: all 0.25s ease;
 }
 
 * {
@@ -19,7 +19,7 @@
 }
 
 body {
-  font-family: 'Archivo', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   background-color: var(--bg-color);
   color: var(--text-main);
   line-height: 1.5;

@@ -80,3 +80,128 @@
         gap: 1.5rem;
     }
 }
+
+.preview-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-sub);
+}
+
+.theme-toggle select {
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: #fff;
+    font-family: inherit;
+}
+
+.preview-container.theme-classic {
+    --primary: #4285f4;
+    --primary-hover: #357ae8;
+    --bg-color: #f8f9fa;
+    --card-bg: #ffffff;
+    --text-main: #3c4043;
+    --text-sub: #70757a;
+    --border-color: #dadce0;
+}
+
+.preview-container.theme-slate {
+    --primary: #0f766e;
+    --primary-hover: #0b5f58;
+    --bg-color: #f1f5f9;
+    --card-bg: #ffffff;
+    --text-main: #0f172a;
+    --text-sub: #475569;
+    --border-color: #cbd5e1;
+}
+
+.preview-container.theme-sunrise {
+    --primary: #c2410c;
+    --primary-hover: #9a3412;
+    --bg-color: #fff7ed;
+    --card-bg: #ffffff;
+    --text-main: #431407;
+    --text-sub: #7c2d12;
+    --border-color: #fed7aa;
+}
+
+.analysis-panel {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    border-top: 1px solid var(--border-color);
+    background: #fff;
+}
+
+.analysis-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    gap: 1rem;
+}
+
+.analysis-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.analysis-block {
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.analysis-block.error {
+    background: #fce8e6;
+    color: #d93025;
+    border: 1px solid #f5c2c7;
+}
+
+.analysis-block.warning {
+    background: #fff4e5;
+    color: #a16207;
+    border: 1px solid #fde68a;
+}
+
+.analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.analysis-grid div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+}
+
+.analysis-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    margin-bottom: 0.75rem;
+}
+
+.analysis-list div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.explain-section {
+    border-top: 1px dashed var(--border-color);
+    padding-top: 0.6rem;
+    margin-top: 0.6rem;
+}
