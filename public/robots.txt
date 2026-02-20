@@ -1,0 +1,14 @@
+# QTI Elite robots.txt
+# Allow crawlers to index the site
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /temp
+
+# Specific rules for Google
+User-agent: Googlebot
+Allow: /
+Crawl-delay: 0
+
+# Sitemap location
+Sitemap: https://qti-elite.com/sitemap.xml

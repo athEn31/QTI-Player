@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { usePageMeta } from '../hooks/usePageMeta';
 import './GeneratePage.css';
 import type { BuilderState, InteractionType } from '../types/builder';
 import { generateQTIXML } from '../utils/QTIGenerator';
 import ChoiceBuilder from '../components/builders/ChoiceBuilder';
 import TextEntryBuilder from '../components/builders/TextEntryBuilder';
 import InlineChoiceBuilder from '../components/builders/InlineChoiceBuilder';
+import HottextBuilder from '../components/builders/HottextBuilder';
 import HotspotBuilder from '../components/builders/HotspotBuilder';
 import OrderBuilder from '../components/builders/OrderBuilder';
+import AssociateBuilder from '../components/builders/AssociateBuilder';
+import DrawingBuilder from '../components/builders/DrawingBuilder';
 import XMLCodeEditor from '../components/XMLCodeEditor';
 import AdBanner from '../components/AdBanner';
 
@@ -54,6 +58,15 @@ const INITIAL_STATE: BuilderState = {
                 }
             }
         },
+        hottext: {
+            passage: 'The quick brown fox jumps over the lazy dog. This is a classic pangram used for testing.',
+            maxChoices: 1,
+            choices: [
+                { identifier: 'ht_1', text: 'quick', isCorrect: true },
+                { identifier: 'ht_2', text: 'brown', isCorrect: false },
+                { identifier: 'ht_3', text: 'pangram', isCorrect: false }
+            ]
+        },
         hotspot: {
             imageUrl: 'https://images.unsplash.com/photo-1579353977828-2a4eab540b9a?q=80&w=1000&auto=format&fit=crop',
             width: 600,
@@ -70,6 +83,27 @@ const INITIAL_STATE: BuilderState = {
                 { identifier: 'it_3', text: 'Step 3' }
             ],
             correctOrder: ['it_1', 'it_2', 'it_3']
+        },
+        associate: {
+            items: [
+                { identifier: 'item_1', text: 'Item 1' },
+                { identifier: 'item_2', text: 'Item 2' },
+                { identifier: 'item_3', text: 'Item 3' }
+            ],
+            correctPairs: [
+                { sourceId: 'item_1', targetId: 'item_2' }
+            ],
+            maxAssociations: 1,
+            minAssociations: 0
+        },
+        drawing: {
+            canvasWidth: 600,
+            canvasHeight: 400,
+            backgroundImage: '',
+            strokeColor: '#000000',
+            strokeWidth: 2,
+            tools: ['pen', 'line', 'rectangle', 'ellipse', 'eraser'],
+            expectedDescription: 'Draw the requested diagram or shape.'
         }
     }
 };
@@ -77,6 +111,15 @@ const INITIAL_STATE: BuilderState = {
 const GeneratePage: React.FC = () => {
     const [state, setState] = useState<BuilderState>(INITIAL_STATE);
     const [errors, setErrors] = useState<string[]>([]);
+
+    usePageMeta({
+      title: 'QTI Item Generator - Build Assessment Questions',
+      description: 'Create QTI assessment items with our interactive builder. Design multiple choice, text entry, drag-drop, hotspot, and more interaction types. Export as XML.',
+      keywords: 'QTI builder, question builder, assessment generator, item builder, QTI generator, test authoring, e-learning',
+      canonicalUrl: 'https://qti-elite.com/generate',
+      ogTitle: 'QTI Item Generator - Build Assessment Questions Easily',
+      ogDescription: 'Create professional QTI assessment items with an intuitive builder. Multiple interaction types and automatic XML export.'
+    });
 
     const xmlResult = useMemo(() => generateQTIXML(state), [state]);
 
@@ -92,11 +135,32 @@ const GeneratePage: React.FC = () => {
         } else if (state.interactionType === 'textEntry') {
             const s = state.perType.textEntry;
             if (s.expectedAnswers.some(a => !a.trim())) errs.push('All expected answers must be filled');
+        } else if (state.interactionType === 'inlineChoice') {
+            const s = state.perType.inlineChoice;
+            if (!s.template.trim()) errs.push('Template is required');
+            const allBlanks = Object.values(s.blanks);
+            if (allBlanks.length === 0) errs.push('At least one blank is required');
+            allBlanks.forEach((blank: any) => {
+                if (blank.options.length < 2) errs.push(`Blank ${blank.id}: at least 2 options required`);
+                if (!blank.options.some((o: any) => o.isCorrect)) errs.push(`Blank ${blank.id}: at least one correct option required`);
+            });
+        } else if (state.interactionType === 'hottext') {
+            const s = state.perType.hottext;
+            if (!s.passage.trim()) errs.push('Passage is required');
+            if (s.choices.length === 0) errs.push('At least one hottext choice is required');
+            if (!s.choices.some((c: any) => c.isCorrect)) errs.push('At least one correct choice is required');
         } else if (state.interactionType === 'hotspot') {
             const s = state.perType.hotspot;
             if (!s.imageUrl) errs.push('Image URL is required');
             if (s.hotspots.length === 0) errs.push('At least one hotspot is required');
             if (!s.hotspots.some(h => h.isCorrect)) errs.push('At least one correct hotspot is required');
+        } else if (state.interactionType === 'associate') {
+            const s = state.perType.associate;
+            if (s.items.length < 2) errs.push('At least 2 items are required for association');
+            if (s.correctPairs.length === 0) errs.push('At least one correct pair is required');
+        } else if (state.interactionType === 'drawing') {
+            const s = state.perType.drawing;
+            if (s.tools.length === 0) errs.push('At least one drawing tool must be enabled');
         }
 
         setErrors(errs);
@@ -165,12 +229,17 @@ const GeneratePage: React.FC = () => {
                                     <optgroup label="Text">
                                         <option value="textEntry">Text Entry / Numeric</option>
                                         <option value="inlineChoice">Inline Choice (Dropdown)</option>
+                                        <option value="hottext">Hottext (Clickable Text)</option>
                                     </optgroup>
                                     <optgroup label="Graphic">
                                         <option value="hotspot">Hotspot</option>
+                                        <option value="drawing">Drawing Interaction</option>
                                     </optgroup>
                                     <optgroup label="Ordering">
                                         <option value="order">Order Interaction</option>
+                                    </optgroup>
+                                    <optgroup label="Association">
+                                        <option value="associate">Associate Interaction</option>
                                     </optgroup>
                                 </select>
                             </div>
@@ -202,6 +271,12 @@ const GeneratePage: React.FC = () => {
                                     onChange={newState => setState({ ...state, perType: { ...state.perType, inlineChoice: newState } })}
                                 />
                             )}
+                            {state.interactionType === 'hottext' && (
+                                <HottextBuilder
+                                    state={state.perType.hottext}
+                                    onChange={newState => setState({ ...state, perType: { ...state.perType, hottext: newState } })}
+                                />
+                            )}
                             {state.interactionType === 'hotspot' && (
                                 <HotspotBuilder
                                     state={state.perType.hotspot}
@@ -212,6 +287,18 @@ const GeneratePage: React.FC = () => {
                                 <OrderBuilder
                                     state={state.perType.order}
                                     onChange={newState => setState({ ...state, perType: { ...state.perType, order: newState } })}
+                                />
+                            )}
+                            {state.interactionType === 'associate' && (
+                                <AssociateBuilder
+                                    state={state.perType.associate}
+                                    onChange={newState => setState({ ...state, perType: { ...state.perType, associate: newState } })}
+                                />
+                            )}
+                            {state.interactionType === 'drawing' && (
+                                <DrawingBuilder
+                                    state={state.perType.drawing}
+                                    onChange={newState => setState({ ...state, perType: { ...state.perType, drawing: newState } })}
                                 />
                             )}
                         </div>

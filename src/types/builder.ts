@@ -1,4 +1,4 @@
-export type InteractionType = 'choice' | 'textEntry' | 'inlineChoice' | 'hotspot' | 'order';
+export type InteractionType = 'choice' | 'textEntry' | 'inlineChoice' | 'hottext' | 'hotspot' | 'order' | 'associate' | 'drawing';
 
 export interface CommonState {
     title: string;
@@ -53,6 +53,18 @@ export interface Hotspot {
     isCorrect: boolean;
 }
 
+export interface HottextChoice {
+    identifier: string;
+    text: string;
+    isCorrect: boolean;
+}
+
+export interface HottextState {
+    passage: string;
+    maxChoices: number;
+    choices: HottextChoice[];
+}
+
 export interface HotspotState {
     imageUrl: string;
     width: number;
@@ -71,6 +83,33 @@ export interface OrderState {
     correctOrder: string[]; // array of identifiers in correct order
 }
 
+export interface AssociateItem {
+    identifier: string;
+    text: string;
+}
+
+export interface AssociatePair {
+    sourceId: string;
+    targetId: string;
+}
+
+export interface AssociateState {
+    items: AssociateItem[];
+    correctPairs: AssociatePair[];
+    maxAssociations: number;
+    minAssociations: number;
+}
+
+export interface DrawingState {
+    canvasWidth: number;
+    canvasHeight: number;
+    backgroundImage: string;
+    strokeColor: string;
+    strokeWidth: number;
+    tools: ('pen' | 'line' | 'rectangle' | 'ellipse' | 'eraser')[];
+    expectedDescription: string;
+}
+
 export interface BuilderState {
     common: CommonState;
     interactionType: InteractionType;
@@ -78,7 +117,10 @@ export interface BuilderState {
         choice: ChoiceState;
         textEntry: TextEntryState;
         inlineChoice: InlineChoiceState;
+        hottext: HottextState;
         hotspot: HotspotState;
         order: OrderState;
+        associate: AssociateState;
+        drawing: DrawingState;
     };
 }

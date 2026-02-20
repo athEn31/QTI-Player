@@ -7,6 +7,8 @@ interface Props {
 }
 
 const InlineChoiceBuilder: React.FC<Props> = ({ state, onChange }) => {
+    // Ensure blanks are initialized when component mounts or state changes
+    
     const updateTemplate = (val: string) => {
         // Basic auto-detection of blanks in template [blank_1]
         const matches = val.match(/\[blank_\d+\]/g) || [];
@@ -68,33 +70,37 @@ const InlineChoiceBuilder: React.FC<Props> = ({ state, onChange }) => {
             </div>
 
             <div className="blanks-section">
-                {Object.keys(state.blanks).map(blankId => (
-                    <div key={blankId} className="blank-config">
-                        <h4>Options for {blankId}</h4>
-                        {state.blanks[blankId].options.map((opt, idx) => (
-                            <div key={idx} className="option-item">
-                                <input
-                                    type="radio"
-                                    name={`correct_${blankId}`}
-                                    checked={opt.isCorrect}
-                                    onChange={() => updateBlankOption(blankId, idx, { isCorrect: true })}
-                                />
-                                <input
-                                    type="text"
-                                    value={opt.text}
-                                    onChange={e => updateBlankOption(blankId, idx, { text: e.target.value })}
-                                />
-                                <input
-                                    type="text"
-                                    className="id-input"
-                                    value={opt.identifier}
-                                    onChange={e => updateBlankOption(blankId, idx, { identifier: e.target.value })}
-                                />
-                            </div>
-                        ))}
-                        <button className="btn-secondary" onClick={() => addOption(blankId)}>+ Add Option</button>
-                    </div>
-                ))}
+                {Object.keys(state.blanks).length > 0 ? (
+                    Object.keys(state.blanks).map(blankId => (
+                        <div key={blankId} className="blank-config">
+                            <h4>Options for {blankId}</h4>
+                            {state.blanks[blankId].options.map((opt, idx) => (
+                                <div key={idx} className="option-item">
+                                    <input
+                                        type="radio"
+                                        name={`correct_${blankId}`}
+                                        checked={opt.isCorrect}
+                                        onChange={() => updateBlankOption(blankId, idx, { isCorrect: true })}
+                                    />
+                                    <input
+                                        type="text"
+                                        value={opt.text}
+                                        onChange={e => updateBlankOption(blankId, idx, { text: e.target.value })}
+                                    />
+                                    <input
+                                        type="text"
+                                        className="id-input"
+                                        value={opt.identifier}
+                                        onChange={e => updateBlankOption(blankId, idx, { identifier: e.target.value })}
+                                    />
+                                </div>
+                            ))}
+                            <button className="btn-secondary" onClick={() => addOption(blankId)}>+ Add Option</button>
+                        </div>
+                    ))
+                ) : (
+                    <p className="help-text">No blanks detected. Use [blank_1], [blank_2] etc. in the template above.</p>
+                )}
             </div>
         </div>
     );

@@ -65,7 +65,11 @@ export const parseQTI = (xml: string): QTIData => {
     const getTags = (parent: Element | Document, tagName: string) => {
         const v2 = Array.from(parent.getElementsByTagName(tagName));
         const v3 = Array.from(parent.getElementsByTagName(`qti-${tagName}`));
-        return [...v2, ...v3];
+        // Handle kebab-case: convert camelCase to kebab-case and try both
+        const kebab = tagName.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+        const v4 = tagName !== kebab ? Array.from(parent.getElementsByTagName(kebab)) : [];
+        const v5 = tagName !== kebab ? Array.from(parent.getElementsByTagName(`qti-${kebab}`)) : [];
+        return [...v2, ...v3, ...v4, ...v5];
     };
 
     const parseAssessmentItem = (assessmentItem: Element, sectionMeta?: { identifier: string; title: string; timeLimit?: number }): QTIData => {
@@ -96,8 +100,12 @@ export const parseQTI = (xml: string): QTIData => {
             ...getTags(assessmentItem, 'gapMatchInteraction'),
             ...getTags(assessmentItem, 'match-interaction'),
             ...getTags(assessmentItem, 'matchInteraction'),
+            ...getTags(assessmentItem, 'associate-interaction'),
+            ...getTags(assessmentItem, 'associateInteraction'),
             ...getTags(assessmentItem, 'hotspot-interaction'),
             ...getTags(assessmentItem, 'hotspotInteraction'),
+            ...getTags(assessmentItem, 'drawing-interaction'),
+            ...getTags(assessmentItem, 'drawingInteraction'),
             ...getTags(assessmentItem, 'media-interaction'),
             ...getTags(assessmentItem, 'mediaInteraction'),
             ...getTags(assessmentItem, 'object'),
@@ -130,10 +138,21 @@ export const parseQTI = (xml: string): QTIData => {
                 interactionData.width = interaction.getAttribute('width');
                 interactionData.height = interaction.getAttribute('height');
             } else if (type.includes('inline-choice-interaction') || type.includes('inlinechoiceinteraction')) {
-                interactionData.inlineChoices = getTags(interaction, 'inline-choice').concat(getTags(interaction, 'inlineChoice')).map(choice => ({
+                const v2Choices = getTags(interaction, 'inline-choice');
+                const v3Choices = getTags(interaction, 'inlineChoice');
+                interactionData.inlineChoices = v2Choices.concat(v3Choices).map(choice => ({
                     identifier: choice.getAttribute('identifier'),
                     content: choice.innerHTML
                 }));
+                console.log(`Parsing ${type} (${interactionData.responseIdentifier}):`, {
+                    v2Choices: v2Choices.length,
+                    v3Choices: v3Choices.length, 
+                    totalChoices: interactionData.inlineChoices.length,
+                    choices: interactionData.inlineChoices
+                });
+                if (interactionData.inlineChoices.length === 0) {
+                    console.warn(`Parser: No inline choices found for ${type}`, interaction, interaction.innerHTML);
+                }
             } else if (type.includes('order-interaction') || type.includes('orderinteraction')) {
                 interactionData.choices = getTags(interaction, 'simple-choice').concat(getTags(interaction, 'simpleChoice')).map(choice => ({
                     identifier: choice.getAttribute('identifier'),
@@ -171,6 +190,40 @@ export const parseQTI = (xml: string): QTIData => {
                         content: choice.innerHTML
                     }))
                     : [];
+            } else if (type.includes('associate-interaction') || type.includes('associateinteraction')) {
+                interactionData.maxAssociations = parseInt(interaction.getAttribute('max-associations') || interaction.getAttribute('maxAssociations') || '1', 10);
+                interactionData.minAssociations = parseInt(interaction.getAttribute('min-associations') || interaction.getAttribute('minAssociations') || '0', 10);
+                interactionData.choices = getTags(interaction, 'simple-associable-choice').concat(getTags(interaction, 'simpleAssociableChoice')).map(choice => ({
+                    identifier: choice.getAttribute('identifier'),
+                    content: choice.innerHTML,
+                    matchMax: parseInt(choice.getAttribute('match-max') || choice.getAttribute('matchMax') || '1', 10)
+                }));
+            } else if (type.includes('hotspot-interaction') || type.includes('hotspotinteraction')) {
+                interactionData.maxChoices = parseInt(interaction.getAttribute('max-choices') || interaction.getAttribute('maxChoices') || '1', 10);
+                const objectEl = getTag(interaction, 'object') || getTag(interaction, 'qti-object');
+                if (objectEl) {
+                    interactionData.objectData = objectEl.getAttribute('data');
+                    interactionData.objectType = objectEl.getAttribute('type');
+                    interactionData.objectWidth = objectEl.getAttribute('width');
+                    interactionData.objectHeight = objectEl.getAttribute('height');
+                }
+                interactionData.hotspots = getTags(interaction, 'hotspot-choice').concat(getTags(interaction, 'hotspotChoice')).map(hs => ({
+                    identifier: hs.getAttribute('identifier'),
+                    shape: hs.getAttribute('shape') || 'rect',
+                    coords: hs.getAttribute('coords')
+                }));
+            } else if (type.includes('drawing-interaction') || type.includes('drawinginteraction')) {
+                const objectEl = getTag(interaction, 'object') || getTag(interaction, 'qti-object');
+                if (objectEl) {
+                    interactionData.objectData = objectEl.getAttribute('data');
+                    interactionData.objectType = objectEl.getAttribute('type');
+                    interactionData.objectWidth = objectEl.getAttribute('width');
+                    interactionData.objectHeight = objectEl.getAttribute('height');
+                }
+                interactionData.backgroundImage = interaction.getAttribute('data-background') || (objectEl?.getAttribute('data') || '');
+                interactionData.tools = (interaction.getAttribute('data-tools') || 'pen,line,rectangle,ellipse,eraser').split(',');
+                interactionData.canvasWidth = parseInt(objectEl?.getAttribute('width') || '600', 10);
+                interactionData.canvasHeight = parseInt(objectEl?.getAttribute('height') || '400', 10);
             }
 
             return { type, data: interactionData };

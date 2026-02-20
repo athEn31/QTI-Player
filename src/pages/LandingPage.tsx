@@ -1,10 +1,20 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePageMeta } from '../hooks/usePageMeta';
 import './LandingPage.css';
 import AdBanner from '../components/AdBanner';
 
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: 'QTI Elite - Render & Generate Assessment Items',
+    description: 'QTI Elite is a modern QTI 3.0 player and generator with compliance reporting, inline preview, multi-item tests, and exportable results. Perfect for assessment authors.',
+    keywords: 'QTI, assessment, question bank, QTI player, QTI builder, e-learning, educational assessment, QTI 3.0, test items',
+    canonicalUrl: 'https://qti-elite.com/',
+    ogTitle: 'QTI Elite - Assessment Rendering & Generation Platform',
+    ogDescription: 'Render, build, and validate QTI assessment items in one studio. Modern QTI player with compliance reporting and exportable results.'
+  });
 
   return (
     <div className="landing-container">

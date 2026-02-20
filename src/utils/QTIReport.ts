@@ -20,6 +20,7 @@ const SUPPORTED_INTERACTIONS = new Set([
     'match-interaction',
     'order-interaction',
     'hotspot-interaction',
+    'drawing-interaction',
     'media-interaction'
 ]);
 

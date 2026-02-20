@@ -30,6 +30,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
     const [testSubmitted, setTestSubmitted] = useState(false);
     const [reviewMode, setReviewMode] = useState(false);
+    const [selectedAssociateSource, setSelectedAssociateSource] = useState<Record<string, string | null>>({});
 
     const activeData = testItems[currentIndex] || {
         itemBody: [],
@@ -244,10 +245,42 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             return leftIds.every((id: string) => userMap[id] && userMap[id] === correctMap[id]);
         }
 
+        if (type.includes('associate-interaction') || type.includes('associateinteraction')) {
+            const userPairs = Array.isArray(userResponse) ? userResponse : [];
+            const correctPairs = corrects.map((c: string) => {
+                const [id1, id2] = c.split(' ');
+                return [id1, id2].sort().join(' ');
+            });
+            
+            // Check if user pairs match correct pairs (set comparison)
+            if (userPairs.length !== correctPairs.length) return false;
+            const userSet = new Set(userPairs.map((p: string) => {
+                const [id1, id2] = p.split(' ');
+                return [id1, id2].sort().join(' ');
+            }));
+            return correctPairs.every(p => userSet.has(p));
+        }
+
         if (type.includes('order-interaction') || type.includes('orderinteraction')) {
             const userArr = Array.isArray(userResponse) ? userResponse : [];
             if (userArr.length !== corrects.length) return false;
             return userArr.every((v: string, idx: number) => v === corrects[idx]);
+        }
+
+        if (type.includes('hotspot-interaction') || type.includes('hotspotinteraction')) {
+            const userArr = Array.isArray(userResponse) ? userResponse : [];
+            const maxChoices = interaction?.data?.maxChoices || 1;
+            if (maxChoices > 1 || cardinality === 'multiple') {
+                return compareSets(userArr, corrects);
+            }
+            // Single choice - exact match
+            if (userArr.length !== corrects.length) return false;
+            return userArr.length > 0 && userArr[0] === corrects[0];
+        }
+
+        // Drawing interactions are manually graded; auto-score as correct if any drawing was made
+        if (type.includes('drawing-interaction') || type.includes('drawinginteraction')) {
+            return userResponse !== undefined && userResponse !== null && userResponse.toString().trim() !== '';
         }
 
         if (cardinality === 'multiple' || cardinality === 'ordered') {
@@ -476,20 +509,37 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     const renderInlineChoiceInteraction = (interaction: any, index: number) => {
         const id = interaction.data.responseIdentifier;
         const choices = interaction.data.inlineChoices || [];
+        
+        console.log(`renderInlineChoiceInteraction called for ${id}:`, {
+            choices: choices.length,
+            choiceData: choices,
+            interactionData: interaction.data
+        });
+        
+        if (choices.length === 0) {
+            console.warn(`InlineChoice ${id}: No choices found!`);
+            return <span style={{ color: 'red' }}>ERROR: No choices</span>;
+        }
+        
         return (
             <select
-                key={index}
+                key={`select_${id}`}
                 className="qti-inline-select"
                 disabled={inputDisabled}
                 value={activeResponses[id] || ''}
                 onChange={(e) => updateResponsesPartial({ [id]: e.target.value })}
+                style={{ minWidth: '150px' }}
             >
-                <option value="">Select...</option>
-                {choices.map((choice: any) => (
-                    <option key={choice.identifier} value={choice.identifier}>
-                        {choice.content.replace(/<[^>]*>/g, '')}
-                    </option>
-                ))}
+                <option value="">-- Select --</option>
+                {choices.map((choice: any, idx: number) => {
+                    const optionText = choice.content.replace(/<[^>]*>/g, '');
+                    console.log(`  Option ${idx}: id=${choice.identifier}, text=${optionText}`);
+                    return (
+                        <option key={`${id}_opt_${idx}`} value={choice.identifier}>
+                            {optionText}
+                        </option>
+                    );
+                })}
             </select>
         );
     };
@@ -656,9 +706,508 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         );
     };
 
+    const renderAssociateInteraction = (interaction: any, index: number) => {
+        const id = interaction.data.responseIdentifier;
+        const pairs = Array.isArray(activeResponses[id]) ? activeResponses[id] : [];
+        const choices = interaction.data.choices || [];
+        const maxAssociations = interaction.data.maxAssociations || 1;
+        const selectedSource = selectedAssociateSource[id] || null;
+        const svgRef = React.useRef<SVGSVGElement>(null);
+        const containerRef = React.useRef<HTMLDivElement>(null);
+
+        React.useEffect(() => {
+            if (!svgRef.current || !containerRef.current) return;
+            
+            const container = containerRef.current;
+            const drawLines = () => {
+                const width = container.offsetWidth;
+                const height = container.offsetHeight;
+                
+                if (width <= 0 || height <= 0) {
+                    // Container not ready yet, try again
+                    setTimeout(drawLines, 100);
+                    return;
+                }
+                
+                svgRef.current!.setAttribute('width', width.toString());
+                svgRef.current!.setAttribute('height', height.toString());
+                svgRef.current!.setAttribute('viewBox', `0 0 ${width} ${height}`);
+                
+                // Clear previous lines
+                while (svgRef.current!.firstChild) {
+                    svgRef.current!.removeChild(svgRef.current!.firstChild);
+                }
+
+                // Draw lines for each pair
+                pairs.forEach((pair: string) => {
+                    const [id1, id2] = pair.split(' ');
+                    const elem1 = document.getElementById(`associate-item-${id1}`);
+                    const elem2 = document.getElementById(`associate-item-${id2}`);
+                    
+                    if (!elem1 || !elem2) return;
+
+                    const containerRect = container.getBoundingClientRect();
+                    const elem1Rect = elem1.getBoundingClientRect();
+                    const elem2Rect = elem2.getBoundingClientRect();
+
+                    // Calculate relative positions within the container
+                    const x1 = elem1Rect.right - containerRect.left;
+                    const y1 = elem1Rect.top - containerRect.top + elem1Rect.height / 2;
+                    const x2 = elem2Rect.left - containerRect.left;
+                    const y2 = elem2Rect.top - containerRect.top + elem2Rect.height / 2;
+
+                    // Create line element
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', x1.toString());
+                    line.setAttribute('y1', y1.toString());
+                    line.setAttribute('x2', x2.toString());
+                    line.setAttribute('y2', y2.toString());
+                    line.setAttribute('stroke', '#4caf50');
+                    line.setAttribute('stroke-width', '2');
+                    line.setAttribute('stroke-dasharray', '5,5');
+
+                    svgRef.current!.appendChild(line);
+                });
+            };
+            
+            drawLines();
+        }, [pairs]);
+
+        const togglePair = (choice1Id: string, choice2Id: string) => {
+            if (inputDisabled) return;
+            
+            // Normalize pair order (always sort alphabetically)
+            const [first, second] = [choice1Id, choice2Id].sort();
+            const pairStr = `${first} ${second}`;
+            const existingIdx = pairs.findIndex((p: string) => p === pairStr);
+            
+            if (existingIdx > -1) {
+                // Remove pair
+                updateResponsesPartial({ [id]: pairs.filter((_: any, i: number) => i !== existingIdx) });
+            } else {
+                // Add pair if under maxAssociations
+                if (pairs.length < maxAssociations) {
+                    updateResponsesPartial({ [id]: [...pairs, pairStr] });
+                }
+            }
+            setSelectedAssociateSource({ ...selectedAssociateSource, [id]: null });
+        };
+
+        const getConnectedItem = (itemId: string) => {
+            const pair = pairs.find(p => {
+                const [id1, id2] = p.split(' ');
+                return id1 === itemId || id2 === itemId;
+            });
+            if (!pair) return null;
+            const [id1, id2] = pair.split(' ');
+            return id1 === itemId ? id2 : id1;
+        };
+
+        const isPaired = (id1: string, id2: string) => {
+            const [first, second] = [id1, id2].sort();
+            const pairStr = `${first} ${second}`;
+            return pairs.includes(pairStr);
+        };
+
+        // Split choices into left and right halves for two-column layout
+        const midpoint = Math.ceil(choices.length / 2);
+        const leftChoices = choices.slice(0, midpoint);
+        const rightChoices = choices.slice(midpoint);
+
+        return (
+            <div key={index} className="qti-associate">
+                <div className="associate-instructions">
+                    Click items to create connections (max {maxAssociations} pair{maxAssociations > 1 ? 's' : ''})
+                </div>
+                <div className="associate-two-column-wrapper" ref={containerRef}>
+                    <svg
+                        ref={svgRef}
+                        className="connection-lines-svg"
+                    />
+                    <div className="associate-two-column">
+                        <div className="associate-column left-column">
+                        {leftChoices.map((choice: any, idx: number) => {
+                            const connected = getConnectedItem(choice.identifier);
+                            return (
+                                <div
+                                    id={`associate-item-${choice.identifier}`}
+                                    key={choice.identifier}
+                                    className={`associate-item ${selectedSource === choice.identifier ? 'selected' : ''} ${connected ? 'connected' : ''}`}
+                                    onClick={() => {
+                                        if (inputDisabled) return;
+                                        if (selectedSource === choice.identifier) {
+                                            setSelectedAssociateSource({ ...selectedAssociateSource, [id]: null });
+                                        } else if (selectedSource === null) {
+                                            setSelectedAssociateSource({ ...selectedAssociateSource, [id]: choice.identifier });
+                                        } else if (selectedSource !== choice.identifier) {
+                                            togglePair(selectedSource, choice.identifier);
+                                        }
+                                    }}
+                                    style={{
+                                        cursor: inputDisabled ? 'default' : 'pointer',
+                                        opacity: selectedSource && selectedSource !== choice.identifier ? 0.6 : 1
+                                    }}
+                                >
+                                    <span className="item-circle">○</span>
+                                    <span className="item-content" dangerouslySetInnerHTML={{ __html: choice.content }} />
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="associate-column right-column">
+                        {rightChoices.map((choice: any, idx: number) => {
+                            const connected = getConnectedItem(choice.identifier);
+                            return (
+                                <div
+                                    id={`associate-item-${choice.identifier}`}
+                                    key={choice.identifier}
+                                    className={`associate-item ${selectedSource === choice.identifier ? 'selected' : ''} ${connected ? 'connected' : ''}`}
+                                    onClick={() => {
+                                        if (inputDisabled) return;
+                                        if (selectedSource === choice.identifier) {
+                                            setSelectedAssociateSource({ ...selectedAssociateSource, [id]: null });
+                                        } else if (selectedSource === null) {
+                                            setSelectedAssociateSource({ ...selectedAssociateSource, [id]: choice.identifier });
+                                        } else if (selectedSource !== choice.identifier) {
+                                            togglePair(selectedSource, choice.identifier);
+                                        }
+                                    }}
+                                    style={{
+                                        cursor: inputDisabled ? 'default' : 'pointer',
+                                        opacity: selectedSource && selectedSource !== choice.identifier ? 0.6 : 1
+                                    }}
+                                >
+                                    <span className="item-content" dangerouslySetInnerHTML={{ __html: choice.content }} />
+                                    <span className="item-circle">○</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="associate-pairs-list">
+                    <div className="pairs-header">Connections ({pairs.length}/{maxAssociations}):</div>
+                    {pairs.length === 0 ? (
+                        <div className="no-pairs">No connections yet. Click two items to connect them.</div>
+                    ) : (
+                        <ul className="pairs-list">
+                            {pairs.map((pair: string, pidx: number) => {
+                                const [id1, id2] = pair.split(' ');
+                                const choice1 = choices.find((c: any) => c.identifier === id1);
+                                const choice2 = choices.find((c: any) => c.identifier === id2);
+                                return (
+                                    <li key={pidx} className="pair-item">
+                                        <span className="pair-number">{pidx + 1}.</span>
+                                        <span className="pair-content">{choice1?.content} ↔ {choice2?.content}</span>
+                                        {!inputDisabled && (
+                                            <button
+                                                className="btn-icon delete-pair"
+                                                onClick={() => togglePair(id1, id2)}
+                                                title="Remove connection"
+                                            >
+                                                ×
+                                            </button>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </div>
+                </div>
+            </div>
+        );
+    };
+
+    const renderHotspotInteraction = (interaction: any, index: number) => {
+        const id = interaction.data.responseIdentifier;
+        const selected = Array.isArray(activeResponses[id]) ? activeResponses[id] : [];
+        const maxChoices = interaction.data.maxChoices || 1;
+        const hotspots = interaction.data.hotspots || [];
+        const imageUrl = interaction.data.objectData;
+        const imageWidth = interaction.data.objectWidth || '100%';
+        const imageHeight = interaction.data.objectHeight || 'auto';
+
+        const isPointInShape = (x: number, y: number, shape: string, coords: string): boolean => {
+            const coord = coords.split(',').map(Number);
+            
+            if (shape === 'rect' && coord.length >= 4) {
+                return x >= coord[0] && x <= coord[2] && y >= coord[1] && y <= coord[3];
+            }
+            if (shape === 'circle' && coord.length >= 3) {
+                const dist = Math.sqrt((x - coord[0]) ** 2 + (y - coord[1]) ** 2);
+                return dist <= coord[2];
+            }
+            if (shape === 'poly' && coord.length >= 6) {
+                // Simple point-in-polygon using ray casting
+                const points = [];
+                for (let i = 0; i < coord.length; i += 2) {
+                    points.push({ x: coord[i], y: coord[i + 1] });
+                }
+                let inside = false;
+                for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+                    if ((points[i].y > y) !== (points[j].y > y) &&
+                        x < (points[j].x - points[i].x) * (y - points[i].y) / (points[j].y - points[i].y) + points[i].x) {
+                        inside = !inside;
+                    }
+                }
+                return inside;
+            }
+            return false;
+        };
+
+        const handleImageClick = (e: React.MouseEvent<HTMLImageElement>) => {
+            if (inputDisabled) return;
+            const img = e.currentTarget;
+            const rect = img.getBoundingClientRect();
+            const x = Math.round((e.clientX - rect.left) * (img.naturalWidth / rect.width));
+            const y = Math.round((e.clientY - rect.top) * (img.naturalHeight / rect.height));
+
+            for (const hotspot of hotspots) {
+                if (isPointInShape(x, y, hotspot.shape, hotspot.coords)) {
+                    const hsId = hotspot.identifier;
+                    if (maxChoices === 1) {
+                        updateResponsesPartial({ [id]: [hsId] });
+                    } else {
+                        const newSelected = selected.includes(hsId)
+                            ? selected.filter((s: string) => s !== hsId)
+                            : selected.length < maxChoices ? [...selected, hsId] : selected;
+                        updateResponsesPartial({ [id]: newSelected });
+                    }
+                    break;
+                }
+            }
+        };
+
+        return (
+            <div key={index} className="qti-hotspot">
+                {imageUrl && (
+                    <div className="hotspot-container">
+                        <img
+                            src={imageUrl}
+                            alt="Hotspot"
+                            onClick={handleImageClick}
+                            style={{
+                                width: imageWidth,
+                                height: imageHeight,
+                                cursor: inputDisabled ? 'default' : 'pointer',
+                                display: 'block'
+                            }}
+                        />
+                        <div className="hotspot-selection-info">
+                            Selected: {selected.length} / {maxChoices} hotspot{maxChoices > 1 ? 's' : ''}
+                        </div>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    const renderDrawingInteraction = (interaction: any, index: number) => {
+        const id = interaction.data.responseIdentifier;
+        const canvasWidth = interaction.data.canvasWidth || 600;
+        const canvasHeight = interaction.data.canvasHeight || 400;
+        const backgroundImage = interaction.data.backgroundImage || '';
+        const tools: string[] = interaction.data.tools || ['pen', 'line', 'rectangle', 'ellipse', 'eraser'];
+
+        const canvasRef = React.useRef<HTMLCanvasElement>(null);
+        const [activeTool, setActiveTool] = React.useState<string>('pen');
+        const [strokeColor, setStrokeColor] = React.useState('#000000');
+        const [strokeWidth, setStrokeWidth] = React.useState(2);
+        const drawingState = React.useRef<{
+            isDrawing: boolean;
+            startPos: { x: number; y: number } | null;
+            snapshot: ImageData | null;
+        }>({ isDrawing: false, startPos: null, snapshot: null });
+
+        React.useEffect(() => {
+            const canvas = canvasRef.current;
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            // Only init if no drawing data has been saved yet
+            const existing = activeResponses[id];
+            if (existing) {
+                const img = new Image();
+                img.onload = () => ctx.drawImage(img, 0, 0);
+                img.src = existing;
+                return;
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            if (backgroundImage) {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, canvasWidth, canvasHeight);
+                };
+                img.src = backgroundImage;
+            }
+        }, []);
+
+        const getPos = (e: React.MouseEvent<HTMLCanvasElement>) => {
+            const rect = canvasRef.current!.getBoundingClientRect();
+            const scaleX = canvasWidth / rect.width;
+            const scaleY = canvasHeight / rect.height;
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY,
+            };
+        };
+
+        const saveCanvas = () => {
+            const canvas = canvasRef.current;
+            if (!canvas) return;
+            const dataUrl = canvas.toDataURL('image/png');
+            updateResponsesPartial({ [id]: dataUrl });
+        };
+
+        const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+            if (inputDisabled) return;
+            const ctx = canvasRef.current?.getContext('2d');
+            if (!ctx) return;
+            drawingState.current.isDrawing = true;
+            const pos = getPos(e);
+            drawingState.current.startPos = pos;
+
+            if (activeTool === 'pen' || activeTool === 'eraser') {
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                ctx.strokeStyle = activeTool === 'eraser' ? '#ffffff' : strokeColor;
+                ctx.lineWidth = activeTool === 'eraser' ? strokeWidth * 3 : strokeWidth;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+            }
+
+            if (['line', 'rectangle', 'ellipse'].includes(activeTool)) {
+                drawingState.current.snapshot = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
+            }
+        };
+
+        const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+            if (!drawingState.current.isDrawing || inputDisabled) return;
+            const ctx = canvasRef.current?.getContext('2d');
+            if (!ctx) return;
+            const pos = getPos(e);
+            const start = drawingState.current.startPos;
+            const snap = drawingState.current.snapshot;
+
+            if (activeTool === 'pen' || activeTool === 'eraser') {
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            } else if (start && snap) {
+                ctx.putImageData(snap, 0, 0);
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = strokeWidth;
+                ctx.lineCap = 'round';
+
+                if (activeTool === 'line') {
+                    ctx.beginPath();
+                    ctx.moveTo(start.x, start.y);
+                    ctx.lineTo(pos.x, pos.y);
+                    ctx.stroke();
+                } else if (activeTool === 'rectangle') {
+                    ctx.beginPath();
+                    ctx.strokeRect(start.x, start.y, pos.x - start.x, pos.y - start.y);
+                } else if (activeTool === 'ellipse') {
+                    const cx = (start.x + pos.x) / 2;
+                    const cy = (start.y + pos.y) / 2;
+                    const rx = Math.abs(pos.x - start.x) / 2;
+                    const ry = Math.abs(pos.y - start.y) / 2;
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+        };
+
+        const handleMouseUp = () => {
+            drawingState.current.isDrawing = false;
+            drawingState.current.startPos = null;
+            drawingState.current.snapshot = null;
+            saveCanvas();
+        };
+
+        const handleClear = () => {
+            const ctx = canvasRef.current?.getContext('2d');
+            if (!ctx) return;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            if (backgroundImage) {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => ctx.drawImage(img, 0, 0, canvasWidth, canvasHeight);
+                img.src = backgroundImage;
+            }
+            updateResponsesPartial({ [id]: '' });
+        };
+
+        return (
+            <div key={index} className="qti-drawing">
+                <div className="drawing-toolbar">
+                    {tools.map((tool: string) => (
+                        <button
+                            key={tool}
+                            className={`drawing-tool-btn ${activeTool === tool ? 'active' : ''}`}
+                            onClick={() => setActiveTool(tool)}
+                            disabled={inputDisabled}
+                        >
+                            {tool.charAt(0).toUpperCase() + tool.slice(1)}
+                        </button>
+                    ))}
+                    <div className="drawing-toolbar-separator" />
+                    <input
+                        type="color"
+                        value={strokeColor}
+                        onChange={e => setStrokeColor(e.target.value)}
+                        disabled={inputDisabled}
+                        className="drawing-color-picker"
+                        title="Stroke color"
+                    />
+                    <input
+                        type="range"
+                        min="1"
+                        max="20"
+                        value={strokeWidth}
+                        onChange={e => setStrokeWidth(parseInt(e.target.value))}
+                        disabled={inputDisabled}
+                        className="drawing-width-slider"
+                        title="Stroke width"
+                    />
+                    <span className="drawing-width-label">{strokeWidth}px</span>
+                    <div className="drawing-toolbar-separator" />
+                    <button
+                        className="drawing-tool-btn clear-btn"
+                        onClick={handleClear}
+                        disabled={inputDisabled}
+                    >
+                        Clear
+                    </button>
+                </div>
+                <canvas
+                    ref={canvasRef}
+                    width={canvasWidth}
+                    height={canvasHeight}
+                    className="drawing-canvas"
+                    onMouseDown={handleMouseDown}
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={handleMouseUp}
+                    onMouseLeave={handleMouseUp}
+                    style={{ cursor: inputDisabled ? 'default' : 'crosshair' }}
+                />
+            </div>
+        );
+    };
+
     const renderContentWithInteractions = () => {
         if (!activeData?.itemBody?.length) return null;
         const rawHTML = activeData.itemBody[0].content;
+        console.log('Raw HTML content:', rawHTML);
+        console.log('Interactions to replace:', activeData.interactions.map((i: any) => ({ type: i.type, id: i.data.responseIdentifier })));
+        
         let processedHTML = rawHTML;
 
         // Replace interaction tags with markers
@@ -673,10 +1222,19 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                 `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*\\/>`,
                 'gi'
             );
+            const before = processedHTML;
             processedHTML = processedHTML.replace(regex, `__INTERACTION_${id}__`);
+            if (before !== processedHTML) {
+                console.log(`✓ Replaced ${type} (${id})`);
+            } else {
+                console.warn(`✗ Failed to replace ${type} (${id})`);
+                console.log('Regex pattern:', regex);
+                console.log('Looking in content:', processedHTML);
+            }
         });
 
         const parts = processedHTML.split(/(__INTERACTION_.*?__)/g);
+        console.log('Processed parts:', parts);
 
         return parts.map((part: string, index: number) => {
             if (part.startsWith('__INTERACTION_') && part.endsWith('__')) {
@@ -691,14 +1249,19 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     const isHottext = type.includes('hottext-interaction') || type.includes('hottextinteraction');
                     const isGapMatch = type.includes('gap-match-interaction') || type.includes('gapmatchinteraction');
                     const isMatch = type.includes('match-interaction') || type.includes('matchinteraction');
+                    const isAssociate = type.includes('associate-interaction') || type.includes('associateinteraction');
                     const isOrder = type.includes('order-interaction') || type.includes('orderinteraction');
+                    const isHotspot = type.includes('hotspot-interaction') || type.includes('hotspotinteraction');
+                    const isDrawing = type.includes('drawing-interaction') || type.includes('drawinginteraction');
                     const isMedia = type.includes('media-interaction') || type.includes('mediainteraction') || type === 'object';
 
                     if (isMCQ) {
+                        console.log('Rendering MCQ:', id);
                         return renderMCQInteraction(interaction, index);
                     }
 
                     if (isText) {
+                        console.log('Rendering TextEntry:', id);
                         return (
                             <input
                                 key={index}
@@ -714,6 +1277,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     }
 
                     if (isInline) {
+                        console.log('Rendering InlineChoice:', id, 'with choices:', interaction.data.inlineChoices);
                         return renderInlineChoiceInteraction(interaction, index);
                     }
 
@@ -729,8 +1293,20 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                         return renderMatchInteraction(interaction, index);
                     }
 
+                    if (isAssociate) {
+                        return renderAssociateInteraction(interaction, index);
+                    }
+
                     if (isOrder) {
                         return renderOrderInteraction(interaction, index);
+                    }
+
+                    if (isHotspot) {
+                        return renderHotspotInteraction(interaction, index);
+                    }
+
+                    if (isDrawing) {
+                        return renderDrawingInteraction(interaction, index);
                     }
 
                     if (isMedia) {
@@ -800,6 +1376,10 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             return Array.isArray(val) && val.length === choices.length;
         }
 
+        if (type.includes('drawing-interaction') || type.includes('drawinginteraction')) {
+            return val !== undefined && val !== null && val.toString().trim() !== '';
+        }
+
         return true;
     };
 
@@ -866,7 +1446,6 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             </div>
 
             <div className="qti-content">
-                {activeData.title && <h3 className="qti-item-title">{activeData.title}</h3>}
                 <div className="qti-rendered-body">
                     {renderContentWithInteractions()}
                 </div>

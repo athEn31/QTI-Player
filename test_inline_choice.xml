@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/spec/qti/v3p0/imsqti_item_v3p0.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/spec/qti/v3p0/imsqti_item_v3p0.xsd https://purl.imsglobal.org/spec/qti/v3p0/xsd/imsqti_item_v3p0.xsd" identifier="inline-choice-test-item" xml:lang="en">
+  <qti-response-declaration identifier="blank_1" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>fr</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-response-declaration identifier="blank_2" cardinality="single" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>pa</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-item-body>
+    <p>The capital of <qti-inline-choice-interaction response-identifier="blank_1" shuffle="false">
+        <qti-inline-choice identifier="fr">France</qti-inline-choice>
+        <qti-inline-choice identifier="de">Germany</qti-inline-choice>
+      </qti-inline-choice-interaction> is <qti-inline-choice-interaction response-identifier="blank_2" shuffle="false">
+        <qti-inline-choice identifier="pa">Paris</qti-inline-choice>
+        <qti-inline-choice identifier="be">Berlin</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+  </qti-item-body>
+
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>
+</qti-assessment-item>
