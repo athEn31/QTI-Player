@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { parseQTI } from '../utils/QTIParser';
 import QTIPlayer from '../components/QTIPlayer';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -12,7 +12,7 @@ const RenderPage: React.FC = () => {
     const [parsedData, setParsedData] = useState<any>(null);
     const [error, setError] = useState<string | null>(null);
     const [errorLine, setErrorLine] = useState<number | null>(null);
-    const [theme, setTheme] = useState<'classic' | 'slate' | 'sunrise'>('classic');
+    const [theme] = useState<'classic' | 'slate' | 'sunrise'>('classic');
     const [autoPreview, setAutoPreview] = useState(false);
 
     usePageMeta({
@@ -23,13 +23,6 @@ const RenderPage: React.FC = () => {
       ogTitle: 'QTI Renderer - Preview Assessment Items in Real-Time',
       ogDescription: 'Instantly render and validate QTI assessment items with inline preview and compliance reporting.'
     });
-
-    const base64Encode = (text: string) => {
-        const bytes = new TextEncoder().encode(text);
-        let binary = '';
-        bytes.forEach(b => { binary += String.fromCharCode(b); });
-        return btoa(binary);
-    };
 
     const base64Decode = (b64: string) => {
         const binary = atob(b64);

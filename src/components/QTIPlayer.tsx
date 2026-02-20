@@ -254,11 +254,11 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             
             // Check if user pairs match correct pairs (set comparison)
             if (userPairs.length !== correctPairs.length) return false;
-            const userSet = new Set(userPairs.map((p: string) => {
+            const userSet = new Set(userPairs.map((p: any) => {
                 const [id1, id2] = p.split(' ');
                 return [id1, id2].sort().join(' ');
             }));
-            return correctPairs.every(p => userSet.has(p));
+            return correctPairs.every((p: any) => userSet.has(p));
         }
 
         if (type.includes('order-interaction') || type.includes('orderinteraction')) {
@@ -506,7 +506,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         );
     };
 
-    const renderInlineChoiceInteraction = (interaction: any, index: number) => {
+    const renderInlineChoiceInteraction = (interaction: any, _index: number) => {
         const id = interaction.data.responseIdentifier;
         const choices = interaction.data.inlineChoices || [];
         
@@ -803,12 +803,6 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             return id1 === itemId ? id2 : id1;
         };
 
-        const isPaired = (id1: string, id2: string) => {
-            const [first, second] = [id1, id2].sort();
-            const pairStr = `${first} ${second}`;
-            return pairs.includes(pairStr);
-        };
-
         // Split choices into left and right halves for two-column layout
         const midpoint = Math.ceil(choices.length / 2);
         const leftChoices = choices.slice(0, midpoint);
@@ -826,7 +820,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     />
                     <div className="associate-two-column">
                         <div className="associate-column left-column">
-                        {leftChoices.map((choice: any, idx: number) => {
+                        {leftChoices.map((choice: any, _idx: number) => {
                             const connected = getConnectedItem(choice.identifier);
                             return (
                                 <div
@@ -856,7 +850,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     </div>
 
                     <div className="associate-column right-column">
-                        {rightChoices.map((choice: any, idx: number) => {
+                        {rightChoices.map((choice: any, _idx: number) => {
                             const connected = getConnectedItem(choice.identifier);
                             return (
                                 <div

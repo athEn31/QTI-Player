@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AssociateState, AssociateItem, AssociatePair } from '../../types/builder';
+import type { AssociateState, AssociateItem } from '../../types/builder';
 
 interface Props {
     state: AssociateState;
