@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { usePersistedState } from '../hooks/usePersistedState';
 import './GeneratePage.css';
 import type { BuilderState, InteractionType } from '../types/builder';
 import { generateQTIXML } from '../utils/QTIGenerator';
@@ -109,16 +110,16 @@ const INITIAL_STATE: BuilderState = {
 };
 
 const GeneratePage: React.FC = () => {
-    const [state, setState] = useState<BuilderState>(INITIAL_STATE);
+    const [state, setState, clearState] = usePersistedState<BuilderState>('qti_builder_state', INITIAL_STATE);
     const [errors, setErrors] = useState<string[]>([]);
 
     usePageMeta({
-      title: 'QTI Item Generator - Build Assessment Questions',
-      description: 'Create QTI assessment items with our interactive builder. Design multiple choice, text entry, drag-drop, hotspot, and more interaction types. Export as XML.',
-      keywords: 'QTI builder, question builder, assessment generator, item builder, QTI generator, test authoring, e-learning',
-      canonicalUrl: 'https://qti-elite.com/generate',
-      ogTitle: 'QTI Item Generator - Build Assessment Questions Easily',
-      ogDescription: 'Create professional QTI assessment items with an intuitive builder. Multiple interaction types and automatic XML export.'
+      title: 'Online QTI Generator | Build QTI Items Fast',
+      description: 'Use the online QTI generator to build QTI items, map spreadsheet content, and export XML or JSON. A fast QTI converter for teams.',
+      keywords: 'online QTI generator, QTI converter, convert CSV to QTI, QTI quiz tool, QTI builder, QTI XML',
+      canonicalUrl: 'https://qti-player-phi.vercel.app/generate',
+      ogTitle: 'Online QTI Generator | Build QTI Items Fast',
+      ogDescription: 'Create QTI assessment items, validate content, and export XML or JSON in minutes.'
     });
 
     const xmlResult = useMemo(() => generateQTIXML(state), [state]);
@@ -189,15 +190,14 @@ const GeneratePage: React.FC = () => {
     return (
         <div className="builder-page">
             <div className="builder-container">
-                {/* Left Column: Form Builder */}
                 <div className="builder-column form-panel">
                     <div className="premium-card">
                         <div className="header-with-actions">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                                 <img src="/logo.png" alt="Logo" style={{ height: '32px', width: 'auto' }} />
-                                <h1>QTI 3.0 Item Builder</h1>
+                                <h1>QTI Item Builder</h1>
                             </div>
-                            <button className="btn-secondary" onClick={() => setState(INITIAL_STATE)}>Reset</button>
+                            <button className="btn-secondary" onClick={() => clearState()}>Reset</button>
                         </div>
 
                         <div className="common-fields">
@@ -324,13 +324,12 @@ const GeneratePage: React.FC = () => {
                                 Copy to Clipboard
                             </button>
                             <div className={`status-badge ${errors.length === 0 ? 'valid' : 'invalid'}`}>
-                                {errors.length === 0 ? '✓ Valid' : '× Invalid'}
+                                {errors.length === 0 ? '? Valid' : '� Invalid'}
                             </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Right Column: XML Preview */}
                 <div className="builder-column preview-panel">
                     <div className="premium-card sticky-preview">
                         <h2>Live XML Preview</h2>
@@ -338,7 +337,6 @@ const GeneratePage: React.FC = () => {
                     </div>
                 </div>
             </div>
-            {/* Ad unit below the builder */}
             <AdBanner slot="4444444444" format="horizontal" style={{ padding: '0 1rem' }} />
         </div>
     );

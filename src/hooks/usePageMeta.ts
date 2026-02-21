@@ -7,7 +7,11 @@ interface PageMetaConfig {
   ogImage?: string;
   ogTitle?: string;
   ogDescription?: string;
+  ogType?: string;
   keywords?: string;
+  twitterCard?: string;
+  twitterSite?: string;
+  twitterCreator?: string;
 }
 
 /**
@@ -17,11 +21,15 @@ interface PageMetaConfig {
 export const usePageMeta = ({
   title,
   description,
-  canonicalUrl = 'https://qti-elite.com/',
-  ogImage = 'https://qti-elite.com/logo.png',
+  canonicalUrl = 'https://qti-player-phi.vercel.app/',
+  ogImage = 'https://qti-player-phi.vercel.app/logo.png',
   ogTitle,
   ogDescription,
-  keywords
+  ogType = 'website',
+  keywords,
+  twitterCard = 'summary_large_image',
+  twitterSite,
+  twitterCreator
 }: PageMetaConfig) => {
   useEffect(() => {
     // Update document title
@@ -71,6 +79,7 @@ export const usePageMeta = ({
     updateOGTag('og:description', ogDescription || description);
     updateOGTag('og:image', ogImage);
     updateOGTag('og:url', canonicalUrl);
+    updateOGTag('og:type', ogType);
 
     // Update Twitter Card tags
     const updateTwitterTag = (name: string, content: string) => {
@@ -83,8 +92,29 @@ export const usePageMeta = ({
       tag.setAttribute('content', content);
     };
 
+    updateTwitterTag('twitter:card', twitterCard);
     updateTwitterTag('twitter:title', ogTitle || title);
     updateTwitterTag('twitter:description', ogDescription || description);
     updateTwitterTag('twitter:image', ogImage);
-  }, [title, description, canonicalUrl, ogImage, ogTitle, ogDescription, keywords]);
+
+    if (twitterSite) {
+      updateTwitterTag('twitter:site', twitterSite);
+    }
+
+    if (twitterCreator) {
+      updateTwitterTag('twitter:creator', twitterCreator);
+    }
+  }, [
+    title,
+    description,
+    canonicalUrl,
+    ogImage,
+    ogTitle,
+    ogDescription,
+    ogType,
+    keywords,
+    twitterCard,
+    twitterSite,
+    twitterCreator
+  ]);
 };

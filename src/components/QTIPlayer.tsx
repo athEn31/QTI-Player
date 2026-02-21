@@ -1326,6 +1326,15 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                 // we should return null to hide the marker itself.
                 return null;
             }
+            // Use a fragment-like wrapper that preserves the original flow.
+            // If the part contains block elements (p, div, table, etc.) we must
+            // NOT wrap in <span> because that creates invalid HTML and forces
+            // inline layout.  A lightweight <span> with display:contents keeps
+            // the DOM valid while being invisible to layout.
+            const hasBlock = /<(p|div|table|ul|ol|h[1-6]|blockquote|section|figure|pre)(\s|>)/i.test(part);
+            if (hasBlock) {
+                return <div key={index} style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: part }} />;
+            }
             return <span key={index} dangerouslySetInnerHTML={{ __html: part }} />;
         });
     };

@@ -393,6 +393,57 @@
     transition: var(--transition);
 }
 
+.qti-rendered-body {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #1f2937;
+}
+
+.qti-rendered-body p {
+    margin: 0 0 1rem;
+}
+
+.qti-rendered-body p:last-child {
+    margin-bottom: 0;
+}
+
+.qti-rendered-body h1,
+.qti-rendered-body h2,
+.qti-rendered-body h3,
+.qti-rendered-body h4,
+.qti-rendered-body h5,
+.qti-rendered-body h6 {
+    font-weight: 600;
+    line-height: 1.4;
+    margin-bottom: 0.75rem;
+    margin-top: 0;
+    color: #1f2937;
+}
+
+.qti-rendered-body h1 {
+    font-size: 1.5rem;
+}
+
+.qti-rendered-body h2 {
+    font-size: 1.25rem;
+}
+
+.qti-rendered-body h3 {
+    font-size: 1.1rem;
+}
+
+.qti-rendered-body ul,
+.qti-rendered-body ol {
+    margin: 1rem 0;
+    padding-left: 2rem;
+    color: #1f2937;
+}
+
+.qti-rendered-body li {
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
+}
+
 /* Hide raw QTI tags that are rendered via dangerouslySetInnerHTML */
 .qti-rendered-body qti-choice-interaction,
 .qti-rendered-body qti-inline-choice-interaction,

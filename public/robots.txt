@@ -1,14 +1,6 @@
-# QTI Elite robots.txt
-# Allow crawlers to index the site
+# QTI Converter & Player robots.txt
 User-agent: *
 Allow: /
-Disallow: /admin
-Disallow: /temp
-
-# Specific rules for Google
-User-agent: Googlebot
-Allow: /
-Crawl-delay: 0
 
 # Sitemap location
-Sitemap: https://qti-elite.com/sitemap.xml
+Sitemap: https://qti-player-phi.vercel.app/sitemap.xml

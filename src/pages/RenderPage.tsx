@@ -1,27 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { parseQTI } from '../utils/QTIParser';
+import { diagnoseXML } from '../utils/XMLDiagnostics';
+import type { Diagnostic } from '../utils/XMLDiagnostics';
 import QTIPlayer from '../components/QTIPlayer';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { usePersistedState } from '../hooks/usePersistedState';
 import './RenderPage.css';
 import XMLCodeEditor from '../components/XMLCodeEditor';
 import AdBanner from '../components/AdBanner';
 
 
 const RenderPage: React.FC = () => {
-    const [qtiCode, setQtiCode] = useState<string>('');
+    const [qtiCode, setQtiCode, clearQtiCode] = usePersistedState<string>('qti_render_code', '');
     const [parsedData, setParsedData] = useState<any>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [errorLine, setErrorLine] = useState<number | null>(null);
+    const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [theme] = useState<'classic' | 'slate' | 'sunrise'>('classic');
     const [autoPreview, setAutoPreview] = useState(false);
 
     usePageMeta({
-      title: 'QTI Renderer - Preview & Validate Assessment Items',
-      description: 'Render and preview QTI assessment items in real-time. Paste your QTI XML, validate compliance, and test interactions instantly with our QTI player.',
-      keywords: 'QTI renderer, QTI validator, assessment preview, QTI player, test items, e-learning',
-      canonicalUrl: 'https://qti-elite.com/render',
-      ogTitle: 'QTI Renderer - Preview Assessment Items in Real-Time',
-      ogDescription: 'Instantly render and validate QTI assessment items with inline preview and compliance reporting.'
+      title: 'QTI Player & Validator | Preview QTI Items Online',
+      description: 'Paste QTI XML to preview interactions, validate scoring, and test items instantly with the QTI player. Fast feedback for assessment teams.',
+      keywords: 'QTI converter, QTI player, QTI quiz tool, online QTI generator, QTI validator, QTI XML',
+      canonicalUrl: 'https://qti-player-phi.vercel.app/render',
+      ogTitle: 'QTI Player & Validator | Preview QTI Items Online',
+      ogDescription: 'Preview and validate QTI assessment items with instant rendering and diagnostics.'
     });
 
     const base64Decode = (b64: string) => {
@@ -51,26 +53,60 @@ const RenderPage: React.FC = () => {
         }
     }, [autoPreview, qtiCode]);
 
-    const handlePreview = () => {
-        try {
-            setError(null);
-            setErrorLine(null);
-            if (!qtiCode.trim()) {
-                setError('Please paste some QTI code first.');
-                return;
+    // Run diagnostics and auto-re-render whenever code changes (debounced)
+    useEffect(() => {
+        if (!qtiCode.trim()) {
+            setDiagnostics([]);
+            setParsedData(null);
+            return;
+        }
+        const timer = setTimeout(() => {
+            const diags = diagnoseXML(qtiCode);
+            setDiagnostics(diags);
+            try {
+                const data = parseQTI(qtiCode);
+                setParsedData(data);
+            } catch {
+                setParsedData(null);
             }
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [qtiCode]);
+
+    const handlePreview = useCallback(() => {
+        const diags = diagnoseXML(qtiCode);
+        setDiagnostics(diags);
+
+        if (!qtiCode.trim()) return;
+
+        // Block render only on actual errors
+        const hasErrors = diags.some((d) => d.severity === 'error');
+
+        try {
             const data = parseQTI(qtiCode);
             setParsedData(data);
         } catch (err: any) {
             console.error('QTI Parsing Error:', err);
-            const msg = err.lineNumber
-                ? `Failed to parse QTI on Line ${err.lineNumber}: ${err.message}`
-                : `Failed to parse QTI: ${err.message}`;
-            setError(msg);
-            setErrorLine(err.lineNumber || null);
+            // The diagnostics engine already captured the error
+            if (!hasErrors) {
+                // Edge case: parser threw but diagnostics didn't catch it
+                const line = err.lineNumber || 1;
+                setDiagnostics((prev) => [
+                    ...prev,
+                    {
+                        line,
+                        severity: 'error' as const,
+                        message: err.message || 'Failed to parse QTI XML',
+                        source: 'xml',
+                        code: 'xml-parse-error',
+                    },
+                ]);
+            }
             setParsedData(null);
         }
-    };
+    }, [qtiCode]);
+
+    const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
 
 
 
@@ -81,16 +117,20 @@ const RenderPage: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         <img src="/logo.png" alt="Logo" style={{ height: '28px', width: 'auto' }} />
                         <h2>QTI XML Source</h2>
+                        {errorCount > 0 && (
+                            <div className="header-diag-summary">
+                                <span className="header-badge header-badge-error">� {errorCount}</span>
+                            </div>
+                        )}
                     </div>
                     <button className="btn-primary" onClick={handlePreview}>Preview Render</button>
                 </div>
                 <XMLCodeEditor
                     value={qtiCode}
                     onChange={setQtiCode}
-                    errorLine={errorLine}
+                    diagnostics={diagnostics}
                     placeholder="Paste your <assessmentItem> XML here..."
                 />
-                {error && <div className="error-message">{error}</div>}
             </div>
 
             <div className="preview-section">
@@ -108,7 +148,6 @@ const RenderPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* Ad unit shown below the preview */}
             <AdBanner slot="3333333333" format="rectangle" />
         </div>
     );

@@ -1,0 +1,147 @@
+/* ── Diagnostics Panel — VS Code "Problems" tab ─────────────────────── */
+
+.diagnostics-panel {
+    border-top: 1px solid var(--border-color, #dadce0);
+    background: #1e1e1e;
+    color: #cccccc;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
+    font-size: 0.8rem;
+    max-height: 220px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 0 0 8px 8px;
+}
+
+.diagnostics-panel.collapsed {
+    max-height: 36px;
+}
+
+/* ── Header ── */
+.diag-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.4rem 0.75rem;
+    background: #252526;
+    border-bottom: 1px solid #3c3c3c;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+.diag-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #e0e0e0;
+}
+
+.diag-panel-icon {
+    font-size: 0.7rem;
+    width: 12px;
+}
+
+.diag-panel-badges {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.diag-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+}
+
+.diag-badge.severity-error {
+    background: rgba(244, 67, 54, 0.15);
+    color: #f48771;
+    border-color: rgba(244, 67, 54, 0.3);
+}
+.diag-badge.severity-error.active {
+    background: rgba(244, 67, 54, 0.3);
+    border-color: #f44336;
+}
+
+.badge-icon {
+    font-size: 0.7rem;
+}
+
+/* ── Body ── */
+.diag-panel-body {
+    overflow-y: auto;
+    flex: 1;
+    padding: 0.25rem 0;
+}
+
+.diag-panel-body::-webkit-scrollbar {
+    width: 8px;
+}
+.diag-panel-body::-webkit-scrollbar-thumb {
+    background: #424242;
+    border-radius: 4px;
+}
+.diag-panel-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.diag-empty {
+    padding: 0.75rem 1rem;
+    color: #888;
+    font-style: italic;
+}
+
+/* ── Row ── */
+.diag-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+    transition: background 0.1s;
+    border-left: 3px solid transparent;
+}
+
+.diag-row:hover {
+    background: #2a2d2e;
+}
+
+.diag-row.severity-error {
+    border-left-color: #f44336;
+}
+
+.diag-row-icon {
+    flex-shrink: 0;
+    width: 16px;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.diag-row-icon.severity-error { color: #f48771; }
+
+.diag-row-msg {
+    flex: 1;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.diag-row-location {
+    flex-shrink: 0;
+    color: #888;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    padding-top: 0.1rem;
+}

@@ -1,0 +1,15 @@
+.page-shell {
+  min-height: 100vh;
+  padding: 0 0 4.5rem;
+  background:
+    radial-gradient(900px 520px at 10% -10%, rgba(15, 118, 110, 0.22), transparent 62%),
+    radial-gradient(1000px 520px at 90% 5%, rgba(249, 115, 22, 0.2), transparent 55%),
+    linear-gradient(160deg, #f6f1e9 0%, #f2f5f7 45%, #eef1f5 100%);
+  color: #0b0f14;
+}
+
+@media (max-width: 640px) {
+  .page-shell {
+    padding-bottom: 3rem;
+  }
+}

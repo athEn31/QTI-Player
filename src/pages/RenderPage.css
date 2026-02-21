@@ -70,9 +70,38 @@
     border-top: 1px solid #f5c2c7;
 }
 
+/* ── Header diagnostic badges ─────────────────── */
+.header-diag-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 10px;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.header-badge-error {
+    background: #fce8e6;
+    color: #d32f2f;
+    border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
 .btn-primary {
-    padding: 0.5rem 1rem;
-    font-size: 0.9rem;
+    background: linear-gradient(120deg, #0f766e, #0d9488);
+  color: #ffffff;
+  padding: 0.95rem 1.75rem;
+  border-radius: 14px;
+  font-weight: 700;
+  border: none;
+  box-shadow: 0 12px 24px rgba(15, 118, 110, 0.3);
 }
 
 @media (min-height: 800px) {

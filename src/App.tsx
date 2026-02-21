@@ -1,19 +1,58 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
-import RenderPage from './pages/RenderPage';
-import GeneratePage from './pages/GeneratePage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles/global.css';
+
+const RenderPage = lazy(() => import('./pages/RenderPage'));
+const GeneratePage = lazy(() => import('./pages/GeneratePage'));
+const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
+const FaqPage = lazy(() => import('./pages/FaqPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+
+const RouteMetaUpdater: React.FC = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-path', location.pathname);
+  }, [location.pathname]);
+
+  return null;
+};
 
 const App: React.FC = () => {
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/render" element={<RenderPage />} />
-        <Route path="/generate" element={<GeneratePage />} />
-      </Routes>
-    </Router>
+    <ErrorBoundary name="App">
+      <Router>
+        <RouteMetaUpdater />
+        <Suspense fallback={<div className="route-loading">Loading...</div>}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route
+              path="/render"
+              element={
+                <ErrorBoundary name="RenderPage">
+                  <RenderPage />
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/generate"
+              element={
+                <ErrorBoundary name="GeneratePage">
+                  <GeneratePage />
+                </ErrorBoundary>
+              }
+            />
+          </Routes>
+        </Suspense>
+      </Router>
+    </ErrorBoundary>
   );
 };
 

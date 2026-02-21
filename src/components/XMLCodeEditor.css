@@ -1,8 +1,9 @@
 .xml-code-editor-container {
     display: flex;
     background-color: #fafafa;
-    border-radius: 8px;
+    border-radius: 8px 8px 0 0;
     border: 1px solid #dadce0;
+    border-bottom: none;
     overflow: hidden;
     height: 100%;
     font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
@@ -13,6 +14,8 @@
 
 .xml-code-editor-container.read-only {
     background-color: #fcfdfe;
+    border-radius: 8px;
+    border-bottom: 1px solid #dadce0;
 }
 
 .line-numbers-gutter {
@@ -20,23 +23,147 @@
     border-right: 1px solid #dadce0;
     padding: 1.5rem 0.5rem;
     text-align: right;
-    min-width: 45px;
+    min-width: 52px;
     color: #9aa0a6;
     user-select: none;
     overflow-y: hidden;
+    overflow-x: visible;
     font-size: inherit;
-    /* Use container font size */
+    position: relative;
 }
 
 .line-number {
     height: 1.6em;
-    /* Exactly matching line-height */
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3rem;
+    padding-right: 0.15rem;
+    transition: background 0.15s, color 0.15s;
 }
 
-.line-number.has-error {
-    color: #d93025;
-    background-color: #fce8e6;
+/* ── Gutter severity highlights ─────────────────── */
+.line-number.gutter-error {
+    color: #f44336;
+    background-color: rgba(244, 67, 54, 0.1);
     font-weight: 700;
+}
+
+/* ── Error icon in gutter ─────────────────── */
+.gutter-error-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    font-size: 0.7rem;
+    color: #f44336;
+    cursor: pointer;
+    flex-shrink: 0;
+    border-radius: 50%;
+    transition: transform 0.15s, background 0.15s;
+}
+
+.gutter-error-icon:hover {
+    transform: scale(1.3);
+    background: rgba(244, 67, 54, 0.15);
+}
+
+/* ── Tooltip (shown on hover, pinned on click) ── */
+.gutter-tooltip {
+    display: none;
+    position: fixed;
+    z-index: 10000;
+    background: #1e1e2e;
+    color: #ccc;
+    border: 1px solid #f44336;
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    min-width: 380px;
+    max-width: 520px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    font-weight: 400;
+    white-space: normal;
+    text-align: left;
+    animation: tooltipFadeIn 0.12s ease-out;
+    pointer-events: auto;
+}
+
+/* Portal-rendered tooltip uses .visible to show */
+.gutter-tooltip.visible {
+    display: block;
+}
+
+.gutter-tooltip::before {
+    content: '';
+    position: absolute;
+    left: -6px;
+    top: 12px;
+    border: 6px solid transparent;
+    border-right-color: #f44336;
+    border-left: none;
+}
+
+@keyframes tooltipFadeIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.gutter-tooltip-row {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.gutter-tooltip-row:last-child {
+    border-bottom: none;
+}
+
+.gutter-tooltip-msg {
+    color: #f48771;
+    word-break: break-word;
+    font-weight: 500;
+}
+
+.gutter-tooltip-code {
+    display: inline-block;
+    color: #999;
+    font-size: 0.65rem;
+    white-space: nowrap;
+}
+
+.gutter-tooltip-fixes {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.quick-fix-btn {
+    background: #1e3a5f;
+    color: #4db8ff;
+    border: 1px solid #2c5aa0;
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    font-weight: 600;
+    display: inline-block;
+    margin-top: 0.2rem;
+}
+.quick-fix-btn:hover {
+    background: #2c5aa0;
+    border-color: #42a5f5;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(66, 165, 245, 0.3);
 }
 
 .editor-workspace {
@@ -46,6 +173,7 @@
     display: flex;
 }
 
+/* ── Highlight Layer ─────────────────── */
 .highlight-layer {
     position: absolute;
     top: 0;
@@ -55,24 +183,26 @@
     pointer-events: none;
     overflow: hidden;
     padding: 1.5rem 0;
+    z-index: 0;
 }
 
 .highlight-line {
     height: 1.6em;
     width: 100%;
+    transition: background 0.15s;
 }
 
-.highlight-line.error-highlight {
-    background-color: rgba(217, 48, 37, 0.08);
-    border-left: 3px solid #d93025;
+.highlight-line.highlight-error {
+    background-color: rgba(244, 67, 54, 0.08);
+    border-left: 3px solid #f44336;
 }
 
+/* ── Textarea / Pre ─────────────────── */
 .xml-input,
 .xml-display {
     flex: 1;
     margin: 0;
     padding: 1.25rem 1.5rem;
-    /* Adjusted vertical padding slightly to ensure alignment if needed */
     padding-top: 1.5rem;
     padding-bottom: 1.5rem;
     border: none;
