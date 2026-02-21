@@ -1,4 +1,4 @@
-# QTI Converter & Player robots.txt
+# QTIElite robots.txt
 User-agent: *
 Allow: /
 

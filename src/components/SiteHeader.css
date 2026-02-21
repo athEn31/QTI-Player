@@ -27,6 +27,13 @@
   gap: 0.75rem;
 }
 
+.brand-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f766e;
+  letter-spacing: -0.02em;
+}
+
 .nav-links {
   display: flex;
   align-items: center;

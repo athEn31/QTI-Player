@@ -18,9 +18,9 @@ const FeaturesPage: React.FC = () => {
     <div className="page-shell">
       <SiteHeader />
       <main className="seo-page">
-      <h1>QTI Converter Features Built for Modern Assessment Teams</h1>
+      <h1>QTIElite Features Built for Modern Assessment Teams</h1>
       <p>
-        QTI Converter & Player is a QTI converter built for assessment teams who need reliable, repeatable exports.
+        QTIElite is a QTI converter built for assessment teams who need reliable, repeatable exports.
         Instead of hand editing XML, you can convert CSV to QTI and JSON while keeping prompts, choices, scoring,
         and feedback consistent across items. The interface is tuned for curriculum designers, question writers,
         and LMS administrators who care about quality and speed, and it pairs an online QTI generator with a fast

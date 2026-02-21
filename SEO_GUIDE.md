@@ -15,7 +15,7 @@ PART 1 — Improve Homepage SEO
 
 1. Update index.html:
    - Add a strong <title>:
-     "QTI Converter & Player | Convert CSV to QTI & JSON Online"
+     "QTIElite | Convert CSV to QTI & JSON Online"
 
    - Add a meta description:
      "Upload CSV, Excel or Google Sheets and instantly convert quiz questions into QTI or structured JSON format. Built for educators and LMS platforms."

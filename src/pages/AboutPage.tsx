@@ -18,9 +18,9 @@ const AboutPage: React.FC = () => {
     <div className="page-shell">
       <SiteHeader />
       <main className="seo-page">
-      <h1>About the QTI Converter and QTI Quiz Tool</h1>
+      <h1>About QTIElite</h1>
       <p>
-        QTI Converter & Player was created to solve a common pain point for assessment teams: the gap between
+        QTIElite was created to solve a common pain point for assessment teams: the gap between
         spreadsheet based authoring and LMS ready QTI XML. Many educators and edtech teams build content in CSV
         or Excel because it is collaborative and easy to review. The problem arrives when those question banks
         must be converted into QTI. Manual conversion is slow, error prone, and difficult to scale. This online

@@ -9,11 +9,11 @@ const LandingPage: React.FC = () => {
   const navigate = useNavigate();
 
   usePageMeta({
-    title: 'QTI Converter & Player | Convert CSV to QTI & JSON Online',
+    title: 'QTIElite | Convert CSV to QTI & JSON Online',
     description: 'Upload CSV, Excel or Google Sheets and instantly convert quiz questions into QTI or structured JSON format. Built for educators and LMS platforms.',
     keywords: 'QTI converter, convert CSV to QTI, online QTI generator, QTI quiz tool, QTI player, QTI JSON',
     canonicalUrl: 'https://qti-player-phi.vercel.app/',
-    ogTitle: 'QTI Converter & Player | Convert CSV to QTI & JSON Online',
+    ogTitle: 'QTIElite | Convert CSV to QTI & JSON Online',
     ogDescription: 'Upload CSV, Excel or Google Sheets and instantly convert quiz questions into QTI or structured JSON format. Built for educators and LMS platforms.'
   });
 
@@ -125,9 +125,9 @@ const LandingPage: React.FC = () => {
       <footer className="landing-footer">
         <div className="footer-content">
           <div className="footer-brand">
-            <img src="/logo.png" alt="QTI Converter & Player logo" className="footer-logo" width={42} height={42} loading="lazy" />
+            <img src="/logo.png" alt="QTIElite logo" className="footer-logo" width={42} height={42} loading="lazy" />
             <div>
-              <h3>QTI Converter & Player</h3>
+              <h3>QTIElite</h3>
               <p>Built for educators and assessment platforms.</p>
             </div>
           </div>
@@ -146,7 +146,7 @@ const LandingPage: React.FC = () => {
         </div>
         <AdBanner slot="2222222222" format="horizontal" style={{ marginBottom: '0.5rem' }} />
         <div className="footer-copyright">
-          <p>&copy; 2026 QTI Converter & Player. Built for modern assessment workflows.</p>
+          <p>&copy; 2026 QTIElite. Built for modern assessment workflows.</p>
         </div>
       </footer>
     </div>

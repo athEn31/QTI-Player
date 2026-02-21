@@ -7,8 +7,8 @@ const SiteHeader: React.FC = () => {
     <header className="site-header">
       <nav className="landing-nav" aria-label="Primary">
         <div className="nav-brand">
-          <img src="/logo.png" alt="QTI Converter & Player logo" className="app-logo" width={48} height={48} />
-          <span className="brand-name">QTI Converter & Player</span>
+          <img src="/logo.png" alt="QTIElite logo" className="app-logo" width={48} height={48} />
+          <span className="brand-name">QTIElite</span>
         </div>
         <div className="nav-links">
           <Link to="/how-it-works">How It Works</Link>
