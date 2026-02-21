@@ -11,7 +11,7 @@ import AdBanner from '../components/AdBanner';
 
 
 const RenderPage: React.FC = () => {
-    const [qtiCode, setQtiCode, clearQtiCode] = usePersistedState<string>('qti_render_code', '');
+    const [qtiCode, setQtiCode] = usePersistedState<string>('qti_render_code', '');
     const [parsedData, setParsedData] = useState<any>(null);
     const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
     const [theme] = useState<'classic' | 'slate' | 'sunrise'>('classic');
