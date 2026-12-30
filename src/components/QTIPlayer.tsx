@@ -1097,13 +1097,44 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data, voice, report }) => {
             const selected = Array.isArray(value) ? value : [];
             const checked = max === 1 ? value === choice : selected.includes(choice);
             const full = max > 1 && selected.length >= max && !checked;
-            return <label>
+            const decl = activeData.responseDeclarations.find((rd: any) => rd.identifier === id);
+            const isChoiceGood = activeSubmitted && checked && decl?.correctResponses?.length
+                ? decl.correctResponses.includes(choice)
+                : null;
+            const onChoiceChange = () => updateResponsesPartial({
+                [id]: max === 1 ? choice : checked
+                    ? selected.filter((v: string) => v !== choice) : [...selected, choice]
+            });
+
+            if (name === 'simplechoice') {
+                const cls = parent?.getAttribute('class') || '';
+                const choiceIndex = (interaction.data.choices || []).findIndex((c: any) => c.identifier === choice);
+                const mark = /qti-labels-none/.test(cls)
+                    ? ''
+                    : /labels-decimal/.test(cls)
+                        ? String(choiceIndex + 1)
+                        : choiceIndex >= 0
+                            ? String.fromCharCode((/labels-lower-alpha/.test(cls) ? 97 : 65) + choiceIndex)
+                            : '';
+                const stateClass = isChoiceGood === true ? ' x-good' : isChoiceGood === false ? ' x-wrong' : '';
+                return <label className={`x-choice${stateClass}`}>
+                    <input type={max === 1 ? 'radio' : 'checkbox'} name={id} value={choice}
+                        checked={checked} disabled={inputDisabled || full}
+                        onChange={onChoiceChange} />
+                    {mark && <span className="x-letter" aria-hidden="true">{mark}</span>}
+                    <div>{children}</div>
+                    {isChoiceGood !== null && (
+                        <span className={`x-tick${isChoiceGood ? '' : ' x-no'}`} role="img" aria-label={isChoiceGood ? 'Correct' : 'Incorrect'}>
+                            {isChoiceGood ? '✓' : '✗'}
+                        </span>
+                    )}
+                </label>;
+            }
+
+            return <label className={`hottext-choice${checked ? ' selected' : ''}`}>
                 <input type={max === 1 ? 'radio' : 'checkbox'} name={id} value={choice}
                     checked={checked} disabled={inputDisabled || full}
-                    onChange={() => updateResponsesPartial({
-                        [id]: max === 1 ? choice : checked
-                            ? selected.filter((v: string) => v !== choice) : [...selected, choice]
-                    })} /> {children}
+                    onChange={onChoiceChange} /> {children}
             </label>;
         }
         if (!name.endsWith('interaction') || name === 'choiceinteraction') return;
@@ -1259,9 +1290,10 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data, voice, report }) => {
                 </div>
             )}
             {!isTest && submitted && (
-                <div className={`qti-results ${score < 100 ? 'incorrect' : 'correct'}`}>
-                    <h4>Results</h4>
-                    <div className="score-display" role="status">Your Score: {score}%</div>
+                <div className={`qti-results ${score === 100 ? 'correct' : score > 0 ? 'partly' : 'incorrect'}`}>
+                    <p className="qti-verdict" role="status">
+                        {score === 100 ? 'Correct' : score > 0 ? 'Partly correct' : 'Not correct'}. Score: {score}%
+                    </p>
 
                     {Object.keys(perInteractionCorrect).length > 0 && (
                         <div className="per-interaction-feedback">
@@ -1289,9 +1321,10 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data, voice, report }) => {
             )}
 
             {isTest && activeSubmitted && (!testSubmitted || reviewMode) && (
-                <div className={`qti-results ${activeScore < 100 ? 'incorrect' : 'correct'}`}>
-                    <h4>Item Results</h4>
-                    <div className="score-display" role="status">Item Score: {activeScore}%</div>
+                <div className={`qti-results ${activeScore === 100 ? 'correct' : activeScore > 0 ? 'partly' : 'incorrect'}`}>
+                    <p className="qti-verdict" role="status">
+                        {activeScore === 100 ? 'Correct' : activeScore > 0 ? 'Partly correct' : 'Not correct'}. Item Score: {activeScore}%
+                    </p>
 
                     {Object.keys(activePerCorrect).length > 0 && (
                         <div className="per-interaction-feedback">

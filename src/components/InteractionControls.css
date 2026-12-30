@@ -1,39 +1,135 @@
 /* Only interaction mechanics get fallback rules. Unlayered XML styles win. */
 @layer controls {
-  body { margin: 0; display: flow-root; }
-  :where(qti-item-body, itembody, qti-modal-feedback, modalfeedback, qti-prompt, prompt) { display: block; }
-  :where(qti-simple-choice, simplechoice) { display: block; }
-  :where([orientation="horizontal"] > qti-simple-choice, [orientation="horizontal"] > simplechoice) { display: inline-block; }
-  :where(qti-simple-choice, simplechoice) > label { cursor: pointer; }
-  :where(input, select) { font: inherit; color: inherit; }
-  :where(input[type=radio],input[type=checkbox]) { accent-color: #087561; }
-  .qti-speak {
-    display: inline-grid; place-items: center; vertical-align: middle; margin-inline: .25em;
-    padding: 4px; border: 1px solid #adcdca; color: #006657; border-radius: 50%;
-    background: #effbf8; cursor: pointer;
+  body {
+    margin: 0;
+    display: flow-root;
+    color: #15294b;
+    font: 1.12rem/1.65 Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+    overflow-wrap: break-word;
   }
-  .qti-speak:hover, .qti-speak:focus-visible { color: white; background: #006657; }
+  :where(qti-item-body, itembody, qti-modal-feedback, modalfeedback, qti-prompt, prompt) { display: block; }
+  :where(qti-prompt, prompt) {
+    font-size: 1.25em;
+    line-height: 1.35;
+    font-weight: 600;
+    margin: 0.5rem 0 1.2rem;
+  }
+  :where(qti-prompt, prompt) p { margin: 0; }
+  :where(qti-choice-interaction, choiceinteraction) {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1rem 0;
+  }
+  :where(qti-choice-interaction[orientation="horizontal"], choiceinteraction[orientation="horizontal"], qti-choice-interaction.qti-orientation-horizontal, choiceinteraction.qti-orientation-horizontal) {
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  }
+  :where(qti-simple-choice, simplechoice) { display: block; }
+  :where([orientation="horizontal"] > qti-simple-choice, [orientation="horizontal"] > simplechoice) { display: block; }
+  :where(qti-simple-choice, simplechoice) > label { cursor: pointer; }
+  :where(input, select, textarea) { font: inherit; color: inherit; }
+  :where(input[type=radio], input[type=checkbox]) { accent-color: #15294b; }
+  :where(input[type=text], input[type=number], select) {
+    border: 1px solid #9fb1c8;
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    min-height: 2.3rem;
+  }
+  :where(select) {
+    border-color: #cbd7e5;
+    border-radius: 99px;
+    padding: 0.4rem 1rem;
+  }
+  :where(img, video) { max-width: 100%; height: auto; }
+  :where(table) { border-collapse: collapse; }
+  :where(td, th) { border: 1px solid #cbd7e5; padding: 0.45rem 0.7rem; text-align: left; }
+
+  .x-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.9rem 1.15rem;
+    background: #ffffff;
+    border: 1px solid #d3deeb;
+    border-radius: 13px;
+    box-shadow: 0 3px 0 #d3deeb, 0 6px 14px rgb(21 41 75 / 0.08);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .x-choice:hover { border-color: #8fa3bd; }
+  .x-choice:has(> input:checked) {
+    border-color: #15294b;
+    background: #e3ecf8;
+  }
+  .x-choice > input {
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: #15294b;
+    flex: none;
+    margin: 0;
+  }
+  .x-choice > div { flex: 1; min-width: 0; }
+  .x-choice p { margin: 0; }
+  .x-letter { font-weight: 600; color: #52637c; }
+  .x-good {
+    border-color: #13733f !important;
+    background: #e9f7ef !important;
+    box-shadow: none !important;
+  }
+  .x-wrong {
+    border-color: #a82a22 !important;
+    background: #fdf0ef !important;
+    box-shadow: none !important;
+  }
+  .x-tick {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border-radius: 50%;
+    background: #13733f;
+    color: #ffffff;
+    font-size: 0.8rem;
+    line-height: 1;
+    margin-left: 0.5rem;
+  }
+  .x-tick.x-no { background: #a82a22; }
+
+  .qti-speak {
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    margin-inline: 0.3em;
+    width: 1.8rem;
+    height: 1.8rem;
+    padding: 0;
+    border: 0;
+    color: #ffffff;
+    border-radius: 50%;
+    background: #15294b;
+    cursor: pointer;
+  }
+  .qti-speak:hover, .qti-speak:focus-visible { background: #24427a; }
 
 .hottext-choice {
     display: inline-block;
-    padding: 0.15rem 0.35rem;
+    padding: 0.1rem 0.35rem;
     margin: 0 0.1rem;
     border-radius: 6px;
-    border: 1px solid var(--border-color);
-    background: #fff;
+    border-bottom: 2px dotted #15294b;
+    background: transparent;
     cursor: pointer;
-    transition: var(--transition);
+    transition: background-color 0.15s ease;
 }
 
 .hottext-choice:hover {
-    border-color: var(--primary);
-    background: #f0f7ff;
+    background: #e3ecf8;
 }
 
 .hottext-choice.selected {
-    background: #e8f0fe;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 1px var(--primary);
+    background: #d3e0f1;
+    border-bottom-style: solid;
 }
 
 .qti-gapmatch,
@@ -48,10 +144,11 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: #fff;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d3deeb;
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 3px 0 #d3deeb, 0 6px 14px rgb(21 41 75 / 0.06);
 }
 
 .gap-label,
@@ -69,10 +166,11 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 0.6rem 0.75rem;
-    background: #fff;
+    border: 1px solid #d3deeb;
+    border-radius: 13px;
+    padding: 0.65rem 1rem;
+    background: #ffffff;
+    box-shadow: 0 3px 0 #d3deeb, 0 6px 14px rgb(21 41 75 / 0.06);
 }
 
 .qti-order .order-controls {

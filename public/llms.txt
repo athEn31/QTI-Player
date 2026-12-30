@@ -1,0 +1,27 @@
+# QTI Elite — Online QTI Renderer, QTI Player & Assessment Tools
+
+> QTI Elite is a free, client-side web application for rendering, testing, building, and debugging IMS QTI (Question & Test Interoperability) 2.1, 2.2, and 3.0 XML items and `.zip` content packages directly in the browser.
+
+## Live Tools
+
+- **QTI Renderer (QTI Player)**: https://qti-player-phi.vercel.app/render
+  - Paste QTI 2.1, 2.2, or 3.0 XML or drag-and-drop `.xml` / `.zip` IMS packages.
+  - Supports Choice, Inline Choice, Text Entry, Extended Text, Match (tabular & drag-and-drop sorting), Gap Match, Order, Hottext, Slider, and Media interactions.
+  - Evaluates QTI response processing (`match_correct`, `map_response`, and custom `<qti-response-condition>` rules), displays feedback cards, and supports stimuli passages, MathML, SVG graphics, custom `<style>` / `<qti-stylesheet>`, `data-qti-audio` triggers, countdown timers, and built-in Read-Aloud (TTS with SSML/MathML support and word/sentence highlighting).
+- **QTI Builder (QTI Generator)**: https://qti-player-phi.vercel.app/generate
+  - Visual form builder to create valid QTI XML items and open them directly in the QTI Renderer.
+- **HTML Viewer**: https://qti-player-phi.vercel.app/html
+  - Side-by-side HTML & CSS live previewer with an adjustable split divider and built-in TTS read-aloud.
+
+## Documentation & Guides
+
+- Features: https://qti-player-phi.vercel.app/features
+- How It Works: https://qti-player-phi.vercel.app/how-it-works
+- FAQ: https://qti-player-phi.vercel.app/faq
+- About: https://qti-player-phi.vercel.app/about
+
+## Key Facts
+
+- **Pricing**: Free (`$0`), runs 100% client-side in the browser with no sign-up or API key required.
+- **Standards Supported**: IMS QTI 2.1, QTI 2.2, QTI 3.0, MathML, SSML, IMS Content Packaging (`.zip`).
+- **Privacy**: XML items and packages are processed locally in the browser and never uploaded to a server.

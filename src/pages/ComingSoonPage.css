@@ -1,0 +1,167 @@
+.coming-soon-root {
+  --navy: #15294b;
+  --navy2: #24427a;
+  --bg: #e6eef6;
+  --card: #ffffff;
+  --ink: #15294b;
+  --mute: #52637c;
+  --line: #cbd7e5;
+  --tint: #e3ecf8;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  padding: 1.5rem;
+}
+
+.coming-soon-shell {
+  max-width: 56rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.coming-soon-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.coming-soon-header h1 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ink);
+}
+
+.coming-soon-root .x-home {
+  display: inline-grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .15s, background-color .15s;
+}
+
+.coming-soon-root .x-home:hover {
+  border-color: #8fa3bd;
+  background: var(--tint);
+}
+
+.coming-soon-card {
+  background: var(--card);
+  border-radius: 24px;
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+  box-shadow: 0 14px 34px rgb(21 41 75 / .12);
+  display: grid;
+  gap: 1.15rem;
+}
+
+.coming-soon-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.coming-soon-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  padding: 0.25rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--tint);
+  color: var(--navy);
+}
+
+.coming-soon-pill.is-status {
+  background: #fff6e0;
+  color: #8f5700;
+  border: 1px solid #f0d79c;
+}
+
+.coming-soon-card h2 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink);
+}
+
+.coming-soon-desc {
+  font-size: 1.08rem;
+  color: var(--mute);
+  margin: 0;
+  max-width: 60ch;
+}
+
+.coming-soon-list {
+  margin: 0.25rem 0 0;
+  padding: 1.1rem 1.35rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #f8fbff;
+}
+
+.coming-soon-list h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.coming-soon-list ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.4rem;
+  color: var(--ink);
+}
+
+.coming-soon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+}
+
+.coming-soon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  padding: 0.6rem 1.45rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  transition: border-color .15s, background-color .15s;
+}
+
+.coming-soon-btn:hover {
+  border-color: #8fa3bd;
+  background: var(--tint);
+}
+
+.coming-soon-btn.is-primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.coming-soon-btn.is-primary:hover {
+  background: var(--navy2);
+  border-color: var(--navy2);
+}
+
+.coming-soon-root :focus-visible {
+  outline: 3px solid #2d6cdf;
+  outline-offset: 2px;
+}

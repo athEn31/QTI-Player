@@ -9,6 +9,7 @@ interface PageMetaConfig {
   ogDescription?: string;
   ogType?: string;
   keywords?: string;
+  robots?: string;
   twitterCard?: string;
   twitterSite?: string;
   twitterCreator?: string;
@@ -27,6 +28,7 @@ export const usePageMeta = ({
   ogDescription,
   ogType = 'website',
   keywords,
+  robots = 'index, follow, max-image-preview:large, max-snippet:-1',
   twitterCard = 'summary_large_image',
   twitterSite,
   twitterCreator
@@ -52,6 +54,15 @@ export const usePageMeta = ({
       document.head.appendChild(canonicalLink);
     }
     canonicalLink.setAttribute('href', canonicalUrl);
+
+    // Update robots meta tag
+    let robotsMeta = document.querySelector('meta[name="robots"]');
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.setAttribute('name', 'robots');
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.setAttribute('content', robots);
 
     // Update keywords if provided
     if (keywords) {
@@ -113,6 +124,7 @@ export const usePageMeta = ({
     ogDescription,
     ogType,
     keywords,
+    robots,
     twitterCard,
     twitterSite,
     twitterCreator

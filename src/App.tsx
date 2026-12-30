@@ -11,6 +11,7 @@ const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage'));
 
 const RouteMetaUpdater: React.FC = () => {
   const location = useLocation();
@@ -51,6 +52,7 @@ const App: React.FC = () => {
                 </ErrorBoundary>
               }
             />
+            <Route path="/tools/:slug" element={<ComingSoonPage />} />
           </Routes>
         </Suspense>
       </Router>

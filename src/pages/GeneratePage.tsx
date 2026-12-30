@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { usePersistedState } from '../hooks/usePersistedState';
 import './GeneratePage.css';
@@ -112,6 +113,16 @@ const INITIAL_STATE: BuilderState = {
 const GeneratePage: React.FC = () => {
     const [state, setState, clearState] = usePersistedState<BuilderState>('qti_builder_state', INITIAL_STATE);
     const [errors, setErrors] = useState<string[]>([]);
+    const [toastMsg, setToastMsg] = useState('');
+    const toastTimerRef = useRef<number | undefined>(undefined);
+
+    const showToast = (msg: string) => {
+        setToastMsg(msg);
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => setToastMsg(''), 3500);
+    };
+
+    useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
     usePageMeta({
       title: 'Online QTI Generator | Build QTI Items Fast',
@@ -183,21 +194,47 @@ const GeneratePage: React.FC = () => {
     };
 
     const copyToClipboard = () => {
-        navigator.clipboard.writeText(xmlResult);
-        alert('XML copied to clipboard!');
+        void navigator.clipboard.writeText(xmlResult);
+        showToast('XML copied to clipboard.');
     };
+
+    const openInRendererUrl = useMemo(() => {
+        try {
+            const bytes = new TextEncoder().encode(xmlResult);
+            let bin = '';
+            bytes.forEach(b => { bin += String.fromCharCode(b); });
+            return `/render#qti=${encodeURIComponent(btoa(bin))}`;
+        } catch {
+            return '/render';
+        }
+    }, [xmlResult]);
 
     return (
         <div className="builder-page">
+            <header className="builder-topbar">
+                <div className="builder-topbar-left">
+                    <Link to="/" className="x-home" aria-label="Back to homepage" title="Back to homepage">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+                        </svg>
+                    </Link>
+                    <h1>QTI Builder</h1>
+                </div>
+                <div className="builder-topbar-actions">
+                    <Link to={openInRendererUrl} className="btn-secondary">Preview in Renderer</Link>
+                    <button type="button" className="btn-secondary" onClick={() => { clearState(); showToast('Builder reset.'); }}>Reset</button>
+                </div>
+            </header>
+
             <div className="builder-container">
                 <div className="builder-column form-panel">
                     <div className="premium-card">
                         <div className="header-with-actions">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                                <img src="/logo.png" alt="Logo" style={{ height: '32px', width: 'auto' }} />
-                                <h1>QTI Item Builder</h1>
-                            </div>
-                            <button className="btn-secondary" onClick={() => clearState()}>Reset</button>
+                            <h2>Item Configuration</h2>
+                            <span className={`status-badge ${errors.length === 0 ? 'valid' : 'invalid'}`}>
+                                {errors.length === 0 ? '✓ Valid' : `${errors.length} issue${errors.length === 1 ? '' : 's'}`}
+                            </span>
                         </div>
 
                         <div className="common-fields">
@@ -332,12 +369,16 @@ const GeneratePage: React.FC = () => {
 
                 <div className="builder-column preview-panel">
                     <div className="premium-card sticky-preview">
-                        <h2>Live XML Preview</h2>
+                        <div className="preview-head">
+                            <h2>Live XML Preview</h2>
+                            <Link to={openInRendererUrl} className="btn-secondary">Open in Renderer</Link>
+                        </div>
                         <XMLCodeEditor value={xmlResult} readOnly />
                     </div>
                 </div>
             </div>
             <AdBanner slot="4444444444" format="horizontal" style={{ padding: '0 1rem' }} />
+            <div className="builder-toast" role="status">{toastMsg}</div>
         </div>
     );
 };

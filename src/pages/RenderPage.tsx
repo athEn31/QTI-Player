@@ -1,110 +1,135 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { parseQTI, type QTIData } from '../utils/QTIParser'
-import { diagnoseXML } from '../utils/XMLDiagnostics'
-import QTIPlayer from '../components/QTIPlayer'
-import XMLCodeEditor from '../components/XMLCodeEditor'
-import type { Voice } from '../components/Speech'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { usePersistedState } from '../hooks/usePersistedState'
-import AdBanner from '../components/AdBanner'
-import sample from '../../sample_qti.xml?raw'
+import { mountQTIRenderer } from '../utils/qtiRendererEngine'
 import './RenderPage.css'
 
-function preview(xml: string) {
-  if (!xml.trim()) return { data: null, diagnostics: [], error: '' }
-  const diagnostics = diagnoseXML(xml)
+function readSharedXml(): string {
+  if (!location.hash.startsWith('#qti=')) return ''
   try {
-    const data: QTIData = parseQTI(xml)
-    return { data, diagnostics, error: '' }
-  } catch (error) {
-    return { data: null, diagnostics, error: error instanceof Error ? error.message : 'Invalid XML' }
+    const bytes = Uint8Array.from(atob(decodeURIComponent(location.hash.slice(5))), c => c.charCodeAt(0))
+    return new TextDecoder().decode(bytes)
+  } catch {
+    return ''
   }
 }
 
 export default function RenderPage() {
-  const [xml, setXml] = usePersistedState('qti_render_code', '')
-  const [rendered, setRendered] = useState('')
-  const [enabled, enable] = useState(false)
-  const [voice, setVoice] = useState<Voice>('basic')
-  const [speechStatus, report] = useState('')
-  const [expanded, expand] = useState(false)
-  const { data, diagnostics, error } = useMemo(() => preview(rendered), [rendered])
-  const errors = diagnostics.filter(d => d.severity === 'error')
-  const busy = xml !== rendered
-  const lineCount = xml.split('\n').length
+  const rootRef = useRef<HTMLDivElement>(null)
 
   usePageMeta({
-    title: 'QTI Renderer | QTI Elite',
-    description: 'Preview QTI questions and check answers, explanations and audio.',
+    title: 'QTI Renderer | Online QTI 3.0 & 2.1 XML Player — QTI Elite',
+    description: 'Free online QTI Renderer to preview QTI 2.1, 2.2 & 3.0 XML items and ZIP packages, test response processing rules, inspect debug state, and listen with TTS.',
     canonicalUrl: 'https://qti-player-phi.vercel.app/render',
+    keywords: 'QTI renderer, QTI 3.0 player, QTI 2.1 viewer, QTI XML preview, IMS QTI package player, QTI response processing tester',
   })
-  useEffect(() => {
-    if (!location.hash.startsWith('#qti=')) return
-    try {
-      const bytes = Uint8Array.from(atob(decodeURIComponent(location.hash.slice(5))), c => c.charCodeAt(0))
-      setXml(new TextDecoder().decode(bytes))
-    } catch { /* Keep the saved draft when a shared URL is incomplete. */ }
-  }, [setXml])
-  useEffect(() => {
-    const timer = setTimeout(() => setRendered(xml), 350)
-    return () => clearTimeout(timer)
-  }, [xml])
 
-  return <main className="render-page">
-    <header className="renderer-bar">
-      <div>
-        <Link to="/" aria-label="Back to tools" title="Back to tools">
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <path d="M17 10H3m6-6-6 6 6 6"/>
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    return mountQTIRenderer(el, { initialXml: readSharedXml() })
+  }, [])
+
+  return (
+    <div className="qti-renderer-root" ref={rootRef}>
+      <header className="x-bar">
+        <Link to="/" className="x-home" aria-label="Back to homepage" title="Back to homepage">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
           </svg>
         </Link>
         <h1>QTI Renderer</h1>
-      </div>
-      <div>
-        {enabled && <select aria-label="Speech voice" value={voice} onChange={e => setVoice(e.target.value as Voice)}>
-          <option value="basic">Basic · English</option>
-          <option value="neural">Kokoro · English (~92 MB)</option>
-        </select>}
-        <button className="speech-toggle" role="switch" aria-checked={enabled} onClick={() => enable(!enabled)}>
-          Enable TTS <span />
-        </button>
-      </div>
-    </header>
-    <section className="editor-section" hidden={expanded}>
-      <div className="section-header">
-        <h2><span aria-hidden="true">&lt;/&gt;</span> XML Source</h2>
-        <div>
-          <small>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</small>
-          <button className="render-now" disabled={!xml.trim()} onClick={() => setRendered(xml)}>Render</button>
+      </header>
+      <main>
+        <section aria-label="QTI code">
+          <label htmlFor="xml" className="x-sr">QTI code</label>
+          <textarea
+            id="xml"
+            spellCheck={false}
+            placeholder="Paste your QTI code here, or drop an .xml or .zip file"
+          />
+          <div id="tools" className="x-bar">
+            <button id="bParse" className="x-main" title="Ctrl+Enter">Preview</button>
+            <button id="bClear">Clear</button>
+            <button id="bOpen">Open file</button>
+            <input type="file" id="file" accept=".xml,.zip" multiple hidden />
+            <select id="sample" aria-label="Load a sample">
+              <option value="">Load a sample</option>
+            </select>
+            <label>
+              Time limit <input type="number" id="sec" min={0} max={86400} placeholder="sec" />
+            </label>
+            <button id="bDebug">Show debug</button>
+            <label className="x-sw">
+              <input type="checkbox" role="switch" id="ttsOn" /> TTS
+            </label>
+          </div>
+          <p id="err" role="alert"></p>
+        </section>
+
+        <div id="meta" className="x-bar" hidden>
+          <span id="type"></span>
+          <span id="pager" className="x-bar">
+            <button id="bPrev">Previous</button>
+            <select id="pick" aria-label="Question"></select>
+            <button id="bNext">Next</button>
+          </span>
+          <strong id="clock"></strong>
+          <code id="ident" className="x-push"></code>
         </div>
-      </div>
-      <XMLCodeEditor value={xml} onChange={setXml} placeholder="Paste QTI XML here…" diagnostics={diagnostics}/>
-    </section>
-    <section className="preview-section">
-      <div className="section-header">
-        <h2>Live Preview</h2>
-        <div>
-          {enabled && speechStatus && <small role="status">{speechStatus}</small>}
-          {busy ? <small>Updating…</small> : errors.length ?
-            <small className="xml-warning" title={errors[0].message}>Line {errors[0].line} · {errors.length} {errors.length === 1 ? 'error' : 'errors'}</small>
-            : data && <small className="preview-ready">Rendered</small>}
-          <button className="expand-toggle" onClick={() => expand(!expanded)}>{expanded ? 'Show XML' : 'Expand'}</button>
-        </div>
-      </div>
-      <div key={rendered} className="preview-container" role="region" aria-label="Live Preview" tabIndex={0}>
-        {data ? <>
-          <QTIPlayer data={data} voice={enabled ? voice : 'off'} report={report}/>
-          <AdBanner slot="3333333333" format="rectangle" />
-        </> : <div className="empty-preview">
-          <svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="4" y="7" width="38" height="32" rx="5"/><path d="M5 16h36M11 12h2m3 0h2m1 10 9 5-9 5z" strokeLinejoin="round"/>
-          </svg>
-          <h3>{error ? 'Check your XML' : 'Preview a question'}</h3>
-          <p>{error ? (errors[0]?.message || error) : 'Paste XML above or try a sample item.'}</p>
-          {!xml.trim() && <button onClick={() => { setXml(sample); setRendered(sample) }}>Load sample</button>}
-        </div>}
-      </div>
-    </section>
-  </main>
+
+        <article id="card" hidden>
+          <div id="reader" className="x-bar" hidden>
+            <label>
+              Speed{' '}
+              <select id="vRate" defaultValue="1">
+                <option>0.6</option>
+                <option>0.8</option>
+                <option>1</option>
+                <option>1.2</option>
+                <option>1.5</option>
+                <option>2</option>
+              </select>
+            </label>
+            <label>
+              Voice <select id="vVoice"></select>
+            </label>
+          </div>
+          <h2 id="qtitle"></h2>
+          <div id="body"></div>
+          <button id="bSubmit" className="x-main">Submit answer</button>
+          <section id="result" hidden>
+            <p id="verdict" tabIndex={-1}></p>
+            <div id="explain"></div>
+            <button id="bReset" className="x-main">Reset and try again</button>
+          </section>
+        </article>
+
+        <section id="debug" aria-label="Debug" hidden>
+          <details open>
+            <summary>Response state</summary>
+            <pre id="dState"></pre>
+          </details>
+          <details>
+            <summary id="sWarn">Warnings</summary>
+            <pre id="dWarn"></pre>
+          </details>
+          <details>
+            <summary>Outcome variables</summary>
+            <pre id="dOut"></pre>
+          </details>
+          <details>
+            <summary>Item metadata</summary>
+            <pre id="dMeta"></pre>
+          </details>
+          <details>
+            <summary>Raw XML</summary>
+            <pre id="dXml"></pre>
+          </details>
+        </section>
+      </main>
+      <div id="toast" role="status"></div>
+    </div>
+  )
 }

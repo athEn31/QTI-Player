@@ -1,15 +1,30 @@
 :root {
-  --primary: #1f6feb;
-  --primary-hover: #1a5fd1;
-  --bg-color: #f6f7fb;
+  --navy: #15294b;
+  --navy2: #24427a;
+  --primary: #15294b;
+  --primary-hover: #24427a;
+  --bg: #e6eef6;
+  --bg-color: #e6eef6;
+  --card: #ffffff;
   --card-bg: #ffffff;
-  --text-main: #1f2937;
-  --text-sub: #6b7280;
-  --border-color: #e5e7eb;
-  --shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-  --shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.12);
-  --radius: 10px;
-  --transition: all 0.25s ease;
+  --ink: #15294b;
+  --text-main: #15294b;
+  --mute: #52637c;
+  --text-sub: #52637c;
+  --line: #cbd7e5;
+  --edge: #d3deeb;
+  --tint: #e3ecf8;
+  --ok: #13733f;
+  --okbg: #e9f7ef;
+  --bad: #a82a22;
+  --badbg: #fdf0ef;
+  --word: #ffd43b;
+  --sent: #fff2b8;
+  --border-color: #cbd7e5;
+  --shadow: 0 14px 34px rgb(21 41 75 / 0.12);
+  --shadow-hover: 0 18px 40px rgb(21 41 75 / 0.16);
+  --radius: 99px;
+  --transition: all 0.2s ease;
 }
 
 * {
@@ -19,20 +34,20 @@
 }
 
 body {
-  font-family: 'Archivo', 'Segoe UI', sans-serif;
-  background-color: var(--bg-color);
-  color: var(--text-main);
-  line-height: 1.5;
+  font-family: Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 .seo-static-home {
   padding: 4.5rem 1.5rem 3.5rem;
   background:
-    radial-gradient(1100px 520px at 12% -20%, rgba(31, 111, 235, 0.18), transparent 60%),
-    radial-gradient(900px 420px at 85% 8%, rgba(245, 158, 11, 0.18), transparent 60%),
-    linear-gradient(180deg, #f7f8fc 0%, #eef2f8 100%);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    radial-gradient(1100px 520px at 12% -20%, rgba(21, 41, 75, 0.12), transparent 60%),
+    radial-gradient(900px 420px at 85% 8%, rgba(45, 108, 223, 0.10), transparent 60%),
+    linear-gradient(180deg, #e6eef6 0%, #dce7f3 100%);
+  border-bottom: 1px solid var(--line);
 }
 
 .seo-static-inner {
@@ -125,21 +140,21 @@ a {
 }
 
 .btn-primary:hover {
-  background-color: var(--primary-hover);
-  box-shadow: 0 1px 2px 0 rgba(66, 133, 244, 0.3), 0 1px 3px 1px rgba(66, 133, 244, 0.15);
+  background-color: var(--navy2);
+  box-shadow: 0 4px 12px rgb(21 41 75 / 0.18);
 }
 
 /* Base typography */
 h1 {
   font-size: 2.5rem;
   margin-bottom: 1rem;
-  color: #202124;
+  color: var(--ink);
 }
 
 h2 {
   font-size: 1.75rem;
   margin-bottom: 0.75rem;
-  color: #202124;
+  color: var(--ink);
 }
 
 p {

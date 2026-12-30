@@ -7,27 +7,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="/manifest.json" />
 
-  <title>QTI Elite | QTI Renderer, QTI Builder and HTML Viewer</title>
+  <title>QTI Elite | Online QTI Renderer, QTI 3.0 Player &amp; QTI Builder</title>
 
-  <meta name="description" content="Preview QTI XML, build assessment items or view HTML and CSS." />
+  <meta name="description" content="Free online QTI Renderer and QTI 3.0 / 2.1 XML player. Preview QTI items and ZIP packages, test response processing, build QTI questions, and inspect HTML with built-in TTS." />
   <meta name="apple-mobile-web-app-title" content="QTI Elite" />
   <meta name="application-name" content="QTI Elite" />
-  <meta name="keywords" content="QTI renderer, QTI builder, HTML viewer" />
+  <meta name="keywords" content="QTI renderer, online QTI player, QTI 3.0 viewer, QTI 2.1 renderer, QTI XML preview, IMS QTI player, QTI builder, QTI generator, HTML viewer" />
   <meta name="author" content="QTI Elite" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="canonical" href="https://qti-player-phi.vercel.app/" />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="QTI Elite | QTI Renderer, QTI Builder and HTML Viewer" />
-  <meta property="og:description" content="Preview QTI XML, build assessment items or view HTML and CSS." />
+  <meta property="og:title" content="QTI Elite | Online QTI Renderer, QTI 3.0 Player &amp; QTI Builder" />
+  <meta property="og:description" content="Free online QTI Renderer and QTI 3.0 / 2.1 XML player. Preview QTI items and ZIP packages, test scoring rules, build QTI questions, and preview HTML." />
   <meta property="og:image" content="https://qti-player-phi.vercel.app/logo.png" />
   <meta property="og:url" content="https://qti-player-phi.vercel.app/" />
   <meta property="og:site_name" content="QTI Elite" />
   <meta property="og:locale" content="en_US" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="QTI Elite | QTI Renderer, QTI Builder and HTML Viewer" />
-  <meta name="twitter:description" content="Preview QTI XML, build assessment items or view HTML and CSS." />
+  <meta name="twitter:title" content="QTI Elite | Online QTI Renderer, QTI 3.0 Player &amp; QTI Builder" />
+  <meta name="twitter:description" content="Free online QTI Renderer and QTI 3.0 / 2.1 XML player. Preview QTI items, ZIP packages, MathML, SVG, and TTS." />
   <meta name="twitter:image" content="https://qti-player-phi.vercel.app/logo.png" />
 
   <script>
@@ -41,28 +41,79 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "QTI Elite",
-    "description": "Preview QTI XML, build assessment items or view HTML and CSS.",
-    "url": "https://qti-player-phi.vercel.app/",
-    "inLanguage": "en-US",
-    "publisher": {
-      "@type": "Organization",
-      "name": "QTI Elite",
-      "url": "https://qti-player-phi.vercel.app/",
-      "logo": {
-        "@type": "ImageObject",
-        "url": "https://qti-player-phi.vercel.app/logo.png"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://qti-player-phi.vercel.app/#org",
+        "name": "QTI Elite",
+        "url": "https://qti-player-phi.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://qti-player-phi.vercel.app/logo.png"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://qti-player-phi.vercel.app/#website",
+        "name": "QTI Elite",
+        "url": "https://qti-player-phi.vercel.app/",
+        "inLanguage": "en-US",
+        "publisher": { "@id": "https://qti-player-phi.vercel.app/#org" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://qti-player-phi.vercel.app/#app",
+        "name": "QTI Elite — Online QTI Renderer & Builder",
+        "description": "Free client-side QTI 2.1, 2.2, and 3.0 XML renderer and player with ZIP package support, response processing evaluation, MathML, SVG, and built-in TTS read-aloud.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "url": "https://qti-player-phi.vercel.app/render",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "QTI 2.1, 2.2, and 3.0 XML rendering",
+          "IMS Content Package (.zip) support",
+          "Choice, Inline Choice, Text Entry, Match, Gap Match, Order, Hottext, Slider, and Media interactions",
+          "Client-side response processing and scoring",
+          "Built-in Text-to-Speech (TTS) with SSML and MathML support",
+          "Visual QTI Item Builder and side-by-side HTML Viewer"
+        ],
+        "publisher": { "@id": "https://qti-player-phi.vercel.app/#org" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://qti-player-phi.vercel.app/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is QTI Elite?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "QTI Elite is a free, browser-based QTI Renderer, QTI Item Builder, and HTML Viewer for previewing and testing IMS QTI 2.1, 2.2, and 3.0 XML items and .zip packages."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which QTI versions and interactions are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "QTI Elite supports QTI 2.1, 2.2, and 3.0 items including choice, inline choice, text entry, extended text, match, gap match, order, hottext, slider, and media interactions, plus MathML, SVG graphics, and stimuli."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is my QTI XML uploaded to a server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. QTI parsing, rendering, scoring, ZIP extraction, and Text-to-Speech all run locally in your browser."
+            }
+          }
+        ]
       }
-    },
-    "application": {
-      "@type": "SoftwareApplication",
-      "name": "QTI Elite",
-      "description": "Modern QTI 3.0 player and generator with compliance reporting, inline preview, multi-item tests, and exportable results.",
-      "applicationCategory": "EducationApplication",
-      "operatingSystem": "Web",
-      "url": "https://qti-player-phi.vercel.app/"
-    }
+    ]
   }
   </script>
 
@@ -78,9 +129,9 @@
 
   <!-- Font optimization -->
   <link rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&family=JetBrains+Mono:wght@400;500&display=swap">
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link
-    href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
     media="print"
     onload="this.media='all'">
@@ -104,6 +155,18 @@
 
 <body>
   <div id="root"></div>
+  <noscript>
+    <main style="max-width:760px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif">
+      <h1>QTI Elite — Online QTI Renderer, QTI Player &amp; QTI Builder</h1>
+      <p>Preview and test IMS QTI 2.1, 2.2, and 3.0 XML items and .zip content packages directly in your browser with scoring, MathML, SVG, and Text-to-Speech.</p>
+      <ul>
+        <li><a href="/render">QTI Renderer</a> — Paste QTI XML or open .zip packages</li>
+        <li><a href="/generate">QTI Builder</a> — Build QTI items visually</li>
+        <li><a href="/html">HTML Viewer</a> — Live side-by-side HTML &amp; CSS preview</li>
+        <li><a href="/features">Features</a> | <a href="/how-it-works">How It Works</a> | <a href="/faq">FAQ</a></li>
+      </ul>
+    </main>
+  </noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 
