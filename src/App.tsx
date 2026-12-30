@@ -4,6 +4,7 @@ import LandingPage from './pages/LandingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles/global.css';
 
+const HtmlViewer = lazy(() => import('./pages/HtmlViewer'));
 const RenderPage = lazy(() => import('./pages/RenderPage'));
 const GeneratePage = lazy(() => import('./pages/GeneratePage'));
 const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
@@ -29,6 +30,7 @@ const App: React.FC = () => {
         <Suspense fallback={<div className="route-loading">Loading...</div>}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/html" element={<HtmlViewer />} />
             <Route path="/features" element={<FeaturesPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
             <Route path="/faq" element={<FaqPage />} />

@@ -1,11 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import './QTIPlayer.css';
+import ItemFrame from './ItemFrame';
+import { SpeechProvider, type Voice } from './Speech';
+
+// Drawing and matching controls have their own hooks and must not share the
+// player's hook order when navigating between assessment items.
+function InteractionSlot({ render }: { render: () => React.ReactNode }) {
+    return <>{render()}</>;
+}
 
 interface QTIPlayerProps {
     data: any;
+    voice: Voice;
+    report: (value: string) => void;
 }
 
-const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
+const QTIPlayer: React.FC<QTIPlayerProps> = ({ data, voice, report }) => {
     const isTest = !!data.assessmentTest;
     const testItems = isTest ? data.assessmentTest.items : [data];
 
@@ -49,16 +59,6 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     const inputDisabled = activeSubmitted || (isTest && testSubmitted);
     const sectionId = activeData?.sectionIdentifier;
     const sectionTitle = activeData?.sectionTitle;
-
-    useEffect(() => {
-        // index.html sets the configuration before the async MathJax script loads.
-        const mathJax = (window as Window & {
-            MathJax?: { typesetPromise?: () => Promise<void> };
-        }).MathJax;
-        mathJax?.typesetPromise?.().catch(error => {
-            console.warn('MathJax could not typeset the preview', error);
-        });
-    }, [activeSubmitted, activeData]);
 
     useEffect(() => {
         // Initialize responses for order interactions so users can reorder immediately
@@ -142,7 +142,9 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     };
 
     const asNumber = (val: any) => {
-        const num = parseFloat((val ?? '').toString().trim());
+        const raw = String(val ?? '').trim();
+        if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return null;
+        const num = Number(raw);
         return Number.isFinite(num) ? num : null;
     };
 
@@ -189,9 +191,9 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         const type = (interaction?.type || '').toLowerCase();
         const cardinality = (rd.cardinality || 'single').toLowerCase();
 
-        if (type.includes('choice-interaction') || type.includes('choiceinteraction')) {
-            const maxChoices = interaction?.data?.maxChoices || 1;
-            if (maxChoices > 1 || cardinality === 'multiple') {
+        if (type === 'choice-interaction' || type === 'choiceinteraction') {
+            const maxChoices = interaction?.data?.maxChoices ?? 1;
+            if (maxChoices !== 1 || cardinality === 'multiple') {
                 const userArr = Array.isArray(userResponse) ? userResponse : [];
                 return compareSets(userArr, corrects);
             }
@@ -223,8 +225,8 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         }
 
         if (type.includes('hottext-interaction') || type.includes('hottextinteraction')) {
-            const maxChoices = interaction?.data?.maxChoices || 1;
-            if (maxChoices > 1 || cardinality === 'multiple') {
+            const maxChoices = interaction?.data?.maxChoices ?? 1;
+            if (maxChoices !== 1 || cardinality === 'multiple') {
                 const userArr = Array.isArray(userResponse) ? userResponse : [];
                 return compareSets(userArr, corrects);
             }
@@ -254,7 +256,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                 const [id1, id2] = c.split(' ');
                 return [id1, id2].sort().join(' ');
             });
-            
+
             // Check if user pairs match correct pairs (set comparison)
             if (userPairs.length !== correctPairs.length) return false;
             const userSet = new Set(userPairs.map((p: any) => {
@@ -272,8 +274,8 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
         if (type.includes('hotspot-interaction') || type.includes('hotspotinteraction')) {
             const userArr = Array.isArray(userResponse) ? userResponse : [];
-            const maxChoices = interaction?.data?.maxChoices || 1;
-            if (maxChoices > 1 || cardinality === 'multiple') {
+            const maxChoices = interaction?.data?.maxChoices ?? 1;
+            if (maxChoices !== 1 || cardinality === 'multiple') {
                 return compareSets(userArr, corrects);
             }
             // Single choice - exact match
@@ -296,6 +298,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     };
 
     const handleSubmit = () => {
+        if (isSubmitDisabled || inputDisabled) return;
         let correctCount = 0;
         const totalInteractions = activeData.responseDeclarations?.length || 0;
         const per: Record<string, boolean> = {};
@@ -330,15 +333,17 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     };
 
     const handleReset = () => {
+        const initial = Object.fromEntries(activeData.interactions.filter((i: any) => i.type.startsWith('order'))
+            .map((i: any) => [i.data.responseIdentifier, i.data.choices.map((c: any) => c.identifier)]));
         if (isTest) {
-            setResponsesByItem(prev => ({ ...prev, [activeItemId]: {} }));
+            setResponsesByItem(prev => ({ ...prev, [activeItemId]: initial }));
             setScoresByItem(prev => ({ ...prev, [activeItemId]: 0 }));
             setSubmittedItems(prev => ({ ...prev, [activeItemId]: false }));
             setPerCorrectByItem(prev => ({ ...prev, [activeItemId]: {} }));
             setShowFeedbackByItem(prev => ({ ...prev, [activeItemId]: false }));
             setTimeLeft(activeData?.timeLimit || null);
         } else {
-            setResponses({});
+            setResponses(initial);
             setScore(0);
             setSubmitted(false);
             setShowFeedback(false);
@@ -460,154 +465,34 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
-    const renderMCQInteraction = (interaction: any, index: number) => {
-        const id = interaction.data.responseIdentifier;
-        const orientation = interaction.data.orientation || 'vertical';
-        const maxChoices = interaction.data.maxChoices || 1;
-        const selected = activeResponses[id];
-        const selectedArray = Array.isArray(selected) ? selected : [];
-
-        const toggleChoice = (choiceId: string) => {
-            if (inputDisabled) return;
-            if (maxChoices > 1) {
-                const exists = selectedArray.includes(choiceId);
-                const next = exists ? selectedArray.filter((v: string) => v !== choiceId) : [...selectedArray, choiceId];
-                updateResponsesPartial({ [id]: next });
-            } else {
-                updateResponsesPartial({ [id]: choiceId });
-            }
-        };
-
-        const isSelected = (choiceId: string) => {
-            return maxChoices > 1 ? selectedArray.includes(choiceId) : selected === choiceId;
-        };
-
-        return (
-            <div key={index} className={`interaction-container ${orientation}`}>
-                <div className="choice-list">
-                    {interaction.data.choices.map((choice: any) => (
-                        <div
-                            key={choice.identifier}
-                            className={`simple-choice ${isSelected(choice.identifier) ? 'selected' : ''}`}
-                            onClick={() => toggleChoice(choice.identifier)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    toggleChoice(choice.identifier);
-                                }
-                            }}
-                            role="button"
-                            tabIndex={0}
-                            aria-pressed={isSelected(choice.identifier)}
-                        >
-                            <span className="choice-radio"></span>
-                            <div dangerouslySetInnerHTML={{ __html: choice.content }} />
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    };
-
     const renderInlineChoiceInteraction = (interaction: any, _index: number) => {
         const id = interaction.data.responseIdentifier;
         const choices = interaction.data.inlineChoices || [];
-        
-        console.log(`renderInlineChoiceInteraction called for ${id}:`, {
-            choices: choices.length,
-            choiceData: choices,
-            interactionData: interaction.data
-        });
-        
+
         if (choices.length === 0) {
             console.warn(`InlineChoice ${id}: No choices found!`);
             return <span style={{ color: 'red' }}>ERROR: No choices</span>;
         }
-        
+
         return (
             <select
                 key={`select_${id}`}
-                className="qti-inline-select"
+                className="qti-inline-select" aria-label={id}
                 disabled={inputDisabled}
                 value={activeResponses[id] || ''}
                 onChange={(e) => updateResponsesPartial({ [id]: e.target.value })}
-                style={{ minWidth: '150px' }}
             >
                 <option value="">-- Select --</option>
-                {choices.map((choice: any, idx: number) => {
+                {choices.map((choice: any) => {
                     const optionText = choice.content.replace(/<[^>]*>/g, '');
-                    console.log(`  Option ${idx}: id=${choice.identifier}, text=${optionText}`);
+
                     return (
-                        <option key={`${id}_opt_${idx}`} value={choice.identifier}>
+                        <option key={choice.identifier} value={choice.identifier}>
                             {optionText}
                         </option>
                     );
                 })}
             </select>
-        );
-    };
-
-    const renderHottextInteraction = (interaction: any, index: number) => {
-        const id = interaction.data.responseIdentifier;
-        const maxChoices = interaction.data.maxChoices || 1;
-        const selected = activeResponses[id];
-        const selectedArray = Array.isArray(selected) ? selected : [];
-        const choiceMap: Record<string, string> = {};
-        (interaction.data.hottextChoices || []).forEach((c: any) => {
-            choiceMap[c.identifier] = c.content;
-        });
-
-        const toggleHottext = (choiceId: string) => {
-            if (inputDisabled) return;
-            if (maxChoices > 1) {
-                const exists = selectedArray.includes(choiceId);
-                const next = exists ? selectedArray.filter((v: string) => v !== choiceId) : [...selectedArray, choiceId];
-                updateResponsesPartial({ [id]: next });
-            } else {
-                updateResponsesPartial({ [id]: choiceId });
-            }
-        };
-
-        let html = interaction.data.html || '';
-        html = html.replace(/<qti-prompt[^>]*>/g, '').replace(/<\/qti-prompt>/g, '');
-        html = html.replace(/<prompt[^>]*>/g, '').replace(/<\/prompt>/g, '');
-        (interaction.data.hottextChoices || []).forEach((c: any) => {
-            const re = new RegExp(
-                `<qti-hottext-choice[^>]*identifier="${c.identifier}"[^>]*>[\\s\\S]*?<\\/qti-hottext-choice>|` +
-                `<hottextChoice[^>]*identifier="${c.identifier}"[^>]*>[\\s\\S]*?<\\/hottextChoice>`,
-                'g'
-            );
-            html = html.replace(re, `__HOTTEXT_${c.identifier}__`);
-        });
-
-        const parts = html.split(/(__HOTTEXT_.*?__)/g);
-        return (
-            <div key={index} className="qti-hottext">
-                {parts.map((part: string, i: number) => {
-                    if (part.startsWith('__HOTTEXT_') && part.endsWith('__')) {
-                        const choiceId = part.replace('__HOTTEXT_', '').replace('__', '');
-                        const isSelected = maxChoices > 1 ? selectedArray.includes(choiceId) : selected === choiceId;
-                        return (
-                            <span
-                                key={`${choiceId}-${i}`}
-                                className={`hottext-choice ${isSelected ? 'selected' : ''}`}
-                                onClick={() => toggleHottext(choiceId)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        toggleHottext(choiceId);
-                                    }
-                                }}
-                                role="button"
-                                tabIndex={0}
-                                aria-pressed={isSelected}
-                                dangerouslySetInnerHTML={{ __html: choiceMap[choiceId] || choiceId }}
-                            />
-                        );
-                    }
-                    return <span key={i} dangerouslySetInnerHTML={{ __html: part }} />;
-                })}
-            </div>
         );
     };
 
@@ -622,7 +507,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     <div key={gap.identifier} className="gap-row">
                         <span className="gap-label" dangerouslySetInnerHTML={{ __html: gap.content }} />
                         <select
-                            className="qti-inline-select"
+                            className="qti-inline-select" aria-label={id}
                             disabled={inputDisabled}
                             value={current[gap.identifier] || ''}
                             onChange={(e) => {
@@ -655,7 +540,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     <div key={left.identifier} className="match-row">
                         <span className="match-left" dangerouslySetInnerHTML={{ __html: left.content }} />
                         <select
-                            className="qti-inline-select"
+                            className="qti-inline-select" aria-label={id}
                             disabled={inputDisabled}
                             value={current[left.identifier] || ''}
                             onChange={(e) => {
@@ -720,22 +605,23 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
         React.useEffect(() => {
             if (!svgRef.current || !containerRef.current) return;
-            
+
             const container = containerRef.current;
             const drawLines = () => {
+                if (!svgRef.current || !container.isConnected) return;
                 const width = container.offsetWidth;
                 const height = container.offsetHeight;
-                
+
                 if (width <= 0 || height <= 0) {
                     // Container not ready yet, try again
                     setTimeout(drawLines, 100);
                     return;
                 }
-                
+
                 svgRef.current!.setAttribute('width', width.toString());
                 svgRef.current!.setAttribute('height', height.toString());
                 svgRef.current!.setAttribute('viewBox', `0 0 ${width} ${height}`);
-                
+
                 // Clear previous lines
                 while (svgRef.current!.firstChild) {
                     svgRef.current!.removeChild(svgRef.current!.firstChild);
@@ -744,9 +630,9 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                 // Draw lines for each pair
                 pairs.forEach((pair: string) => {
                     const [id1, id2] = pair.split(' ');
-                    const elem1 = document.getElementById(`associate-item-${id1}`);
-                    const elem2 = document.getElementById(`associate-item-${id2}`);
-                    
+                    const elem1 = container.ownerDocument.getElementById(`associate-item-${id1}`);
+                    const elem2 = container.ownerDocument.getElementById(`associate-item-${id2}`);
+
                     if (!elem1 || !elem2) return;
 
                     const containerRect = container.getBoundingClientRect();
@@ -772,18 +658,18 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     svgRef.current!.appendChild(line);
                 });
             };
-            
+
             drawLines();
         }, [pairs]);
 
         const togglePair = (choice1Id: string, choice2Id: string) => {
             if (inputDisabled) return;
-            
+
             // Normalize pair order (always sort alphabetically)
             const [first, second] = [choice1Id, choice2Id].sort();
             const pairStr = `${first} ${second}`;
             const existingIdx = pairs.findIndex((p: string) => p === pairStr);
-            
+
             if (existingIdx > -1) {
                 // Remove pair
                 updateResponsesPartial({ [id]: pairs.filter((_: any, i: number) => i !== existingIdx) });
@@ -920,15 +806,15 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     const renderHotspotInteraction = (interaction: any, index: number) => {
         const id = interaction.data.responseIdentifier;
         const selected = Array.isArray(activeResponses[id]) ? activeResponses[id] : [];
-        const maxChoices = interaction.data.maxChoices || 1;
+        const maxChoices = interaction.data.maxChoices ?? 1;
         const hotspots = interaction.data.hotspots || [];
         const imageUrl = interaction.data.objectData;
-        const imageWidth = interaction.data.objectWidth || '100%';
-        const imageHeight = interaction.data.objectHeight || 'auto';
+        const imageWidth = interaction.data.objectWidth || undefined;
+        const imageHeight = interaction.data.objectHeight || undefined;
 
         const isPointInShape = (x: number, y: number, shape: string, coords: string): boolean => {
             const coord = coords.split(',').map(Number);
-            
+
             if (shape === 'rect' && coord.length >= 4) {
                 return x >= coord[0] && x <= coord[2] && y >= coord[1] && y <= coord[3];
             }
@@ -969,7 +855,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     } else {
                         const newSelected = selected.includes(hsId)
                             ? selected.filter((s: string) => s !== hsId)
-                            : selected.length < maxChoices ? [...selected, hsId] : selected;
+                            : (maxChoices === 0 || selected.length < maxChoices) ? [...selected, hsId] : selected;
                         updateResponsesPartial({ [id]: newSelected });
                     }
                     break;
@@ -983,17 +869,16 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     <div className="hotspot-container">
                         <img
                             src={imageUrl}
-                            alt="Hotspot"
+                            alt={interaction.data.alt || ''} width={imageWidth} height={imageHeight}
                             onClick={handleImageClick}
                             style={{
-                                width: imageWidth,
-                                height: imageHeight,
+
                                 cursor: inputDisabled ? 'default' : 'pointer',
                                 display: 'block'
                             }}
                         />
                         <div className="hotspot-selection-info">
-                            Selected: {selected.length} / {maxChoices} hotspot{maxChoices > 1 ? 's' : ''}
+                            Selected: {selected.length} / {maxChoices} hotspot{maxChoices !== 1 ? 's' : ''}
                         </div>
                     </div>
                 )}
@@ -1199,157 +1084,63 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         );
     };
 
-    const renderContentWithInteractions = () => {
-        if (!activeData?.itemBody?.length) return null;
-        const rawHTML = activeData.itemBody[0].content;
-        console.log('Raw HTML content:', rawHTML);
-        console.log('Interactions to replace:', activeData.interactions.map((i: any) => ({ type: i.type, id: i.data.responseIdentifier })));
-        
-        let processedHTML = rawHTML;
-
-        // Replace interaction tags with markers
-        activeData.interactions.forEach((interaction: any) => {
-            const id = interaction.data.responseIdentifier;
-            const type = interaction.type.toLowerCase();
-            // Match both self-closing and block-level tags with children
-            const regex = new RegExp(
-                `<qti-${type}[^>]*response-identifier="${id}"[^>]*>([\\s\\S]*?)<\\/qti-${type}>|` +
-                `<qti-${type}[^>]*response-identifier="${id}"[^>]*\\/>|` +
-                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*>([\\s\\S]*?)<\\/${interaction.type}>|` +
-                `<${interaction.type}[^>]*responseIdentifier="${id}"[^>]*\\/>`,
-                'gi'
-            );
-            const before = processedHTML;
-            processedHTML = processedHTML.replace(regex, `__INTERACTION_${id}__`);
-            if (before !== processedHTML) {
-                console.log(`✓ Replaced ${type} (${id})`);
-            } else {
-                console.warn(`✗ Failed to replace ${type} (${id})`);
-                console.log('Regex pattern:', regex);
-                console.log('Looking in content:', processedHTML);
-            }
+    function renderInteraction(el: Element, children: React.ReactNode, name: string, attrs: Record<string, string>) {
+        if (name === 'simplechoice' || name === 'hottext' || name === 'hottextchoice') {
+            let parent = el.parentElement;
+            while (parent && !parent.localName.toLowerCase().endsWith('interaction')) parent = parent.parentElement;
+            const id = parent?.getAttribute('response-identifier') || parent?.getAttribute('responseIdentifier');
+            const interaction = activeData.interactions.find((i: any) => i.data.responseIdentifier === id);
+            if (!id || !interaction || !/^(choice|hottext)/.test(interaction.type)) return;
+            const max = interaction.data.maxChoices ?? 1;
+            const choice = attrs.identifier;
+            const value = activeResponses[id];
+            const selected = Array.isArray(value) ? value : [];
+            const checked = max === 1 ? value === choice : selected.includes(choice);
+            const full = max > 1 && selected.length >= max && !checked;
+            return <label>
+                <input type={max === 1 ? 'radio' : 'checkbox'} name={id} value={choice}
+                    checked={checked} disabled={inputDisabled || full}
+                    onChange={() => updateResponsesPartial({
+                        [id]: max === 1 ? choice : checked
+                            ? selected.filter((v: string) => v !== choice) : [...selected, choice]
+                    })} /> {children}
+            </label>;
+        }
+        if (!name.endsWith('interaction') || name === 'choiceinteraction') return;
+        const id = attrs['response-identifier'] || attrs.responseIdentifier;
+        const index = activeData.interactions.findIndex((i: any) => i.data.responseIdentifier === id);
+        if (index < 0) return;
+        const interaction = activeData.interactions[index];
+        const prompt = React.Children.toArray(children).filter((_, i) => {
+            const child = el.childNodes[i];
+            return child?.nodeType === 1 && (child as Element).localName.toLowerCase().endsWith('prompt');
         });
-
-        const parts = processedHTML.split(/(__INTERACTION_.*?__)/g);
-        console.log('Processed parts:', parts);
-
-        return parts.map((part: string, index: number) => {
-            if (part.startsWith('__INTERACTION_') && part.endsWith('__')) {
-                const id = part.replace('__INTERACTION_', '').replace('__', '');
-                const interaction = activeData.interactions.find((i: any) => i.data.responseIdentifier === id);
-
-                if (interaction) {
-                    const type = interaction.type.toLowerCase();
-                    const isMCQ = type.includes('choice-interaction') || type.includes('choiceinteraction');
-                    const isText = type.includes('text-entry-interaction') || type.includes('textentryinteraction');
-                    const isInline = type.includes('inline-choice-interaction') || type.includes('inlinechoiceinteraction');
-                    const isHottext = type.includes('hottext-interaction') || type.includes('hottextinteraction');
-                    const isGapMatch = type.includes('gap-match-interaction') || type.includes('gapmatchinteraction');
-                    const isMatch = type.includes('match-interaction') || type.includes('matchinteraction');
-                    const isAssociate = type.includes('associate-interaction') || type.includes('associateinteraction');
-                    const isOrder = type.includes('order-interaction') || type.includes('orderinteraction');
-                    const isHotspot = type.includes('hotspot-interaction') || type.includes('hotspotinteraction');
-                    const isDrawing = type.includes('drawing-interaction') || type.includes('drawinginteraction');
-                    const isMedia = type.includes('media-interaction') || type.includes('mediainteraction') || type === 'object';
-
-                    if (isMCQ) {
-                        console.log('Rendering MCQ:', id);
-                        return renderMCQInteraction(interaction, index);
-                    }
-
-                    if (isText) {
-                        console.log('Rendering TextEntry:', id);
-                        return (
-                            <input
-                                key={index}
-                                type="text"
-                                className="qti-text-input inline"
-                                disabled={inputDisabled}
-                                value={activeResponses[id] || ''}
-                                onChange={(e) => updateResponsesPartial({ [id]: e.target.value })}
-                                placeholder="..."
-                                style={{ width: `${(interaction.data.expectedLength || 5) * 1.2}ch` }}
-                            />
-                        );
-                    }
-
-                    if (isInline) {
-                        console.log('Rendering InlineChoice:', id, 'with choices:', interaction.data.inlineChoices);
-                        return renderInlineChoiceInteraction(interaction, index);
-                    }
-
-                    if (isHottext) {
-                        return renderHottextInteraction(interaction, index);
-                    }
-
-                    if (isGapMatch) {
-                        return renderGapMatchInteraction(interaction, index);
-                    }
-
-                    if (isMatch) {
-                        return renderMatchInteraction(interaction, index);
-                    }
-
-                    if (isAssociate) {
-                        return renderAssociateInteraction(interaction, index);
-                    }
-
-                    if (isOrder) {
-                        return renderOrderInteraction(interaction, index);
-                    }
-
-                    if (isHotspot) {
-                        return renderHotspotInteraction(interaction, index);
-                    }
-
-                    if (isDrawing) {
-                        return renderDrawingInteraction(interaction, index);
-                    }
-
-                    if (isMedia) {
-                        const isImage = interaction.data.type?.includes('image') || /\.(jpg|jpeg|png|gif|svg)$/i.test(interaction.data.data || '');
-                        if (isImage) {
-                            return (
-                                <div key={index} className="qti-media-container">
-                                    <img
-                                        src={interaction.data.data}
-                                        alt="QTI Media"
-                                        style={{
-                                            maxWidth: '100%',
-                                            width: interaction.data.width || 'auto',
-                                            height: interaction.data.height || 'auto'
-                                        }}
-                                    />
-                                </div>
-                            );
-                        }
-                    }
-                }
-                // If we found a marker but no matching interaction component to render,
-                // we should return null to hide the marker itself.
-                return null;
-            }
-            // Use a fragment-like wrapper that preserves the original flow.
-            // If the part contains block elements (p, div, table, etc.) we must
-            // NOT wrap in <span> because that creates invalid HTML and forces
-            // inline layout.  A lightweight <span> with display:contents keeps
-            // the DOM valid while being invisible to layout.
-            const hasBlock = /<(p|div|table|ul|ol|h[1-6]|blockquote|section|figure|pre)(\s|>)/i.test(part);
-            if (hasBlock) {
-                return <div key={index} style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: part }} />;
-            }
-            return <span key={index} dangerouslySetInnerHTML={{ __html: part }} />;
-        });
-    };
+        switch (name) {
+            case 'textentryinteraction':
+                return <input type="text" className="qti-text-input" aria-label={attrs['aria-label'] || 'Answer'}
+                    size={Number(interaction.data.expectedLength) || 8}
+                    placeholder={attrs['placeholder-text'] || attrs.placeholderText || ''}
+                    disabled={inputDisabled} value={activeResponses[id] ?? ''}
+                    onChange={e => updateResponsesPartial({ [id]: e.target.value })}/>;
+            case 'inlinechoiceinteraction': return renderInlineChoiceInteraction(interaction, index);
+            case 'hottextinteraction': return children;
+            case 'gapmatchinteraction': return <>{prompt}{renderGapMatchInteraction(interaction, index)}</>;
+            case 'matchinteraction': return <>{prompt}{renderMatchInteraction(interaction, index)}</>;
+            case 'orderinteraction': return <>{prompt}{renderOrderInteraction(interaction, index)}</>;
+            case 'associateinteraction': return <>{prompt}<InteractionSlot render={() => renderAssociateInteraction(interaction, index)}/></>;
+            case 'hotspotinteraction': return <>{prompt}{renderHotspotInteraction(interaction, index)}</>;
+            case 'drawinginteraction': return <>{prompt}<InteractionSlot render={() => renderDrawingInteraction(interaction, index)}/></>;
+        }
+    }
 
     const isInteractionAnswered = (interaction: any) => {
         const id = interaction.data.responseIdentifier;
         const val = activeResponses[id];
         const type = (interaction.type || '').toLowerCase();
 
-        if (type.includes('choice-interaction') || type.includes('choiceinteraction')) {
-            const maxChoices = interaction.data.maxChoices || 1;
-            if (maxChoices > 1) return Array.isArray(val) && val.length > 0;
+        if (type === 'choice-interaction' || type === 'choiceinteraction') {
+            const maxChoices = interaction.data.maxChoices ?? 1;
+            if (maxChoices !== 1) return Array.isArray(val) && val.length > 0;
             return val !== undefined && val !== null && val.toString().trim() !== '';
         }
 
@@ -1362,8 +1153,8 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
         }
 
         if (type.includes('hottext-interaction') || type.includes('hottextinteraction')) {
-            const maxChoices = interaction.data.maxChoices || 1;
-            if (maxChoices > 1) return Array.isArray(val) && val.length > 0;
+            const maxChoices = interaction.data.maxChoices ?? 1;
+            if (maxChoices !== 1) return Array.isArray(val) && val.length > 0;
             return val !== undefined && val !== null && val.toString().trim() !== '';
         }
 
@@ -1386,10 +1177,20 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             return val !== undefined && val !== null && val.toString().trim() !== '';
         }
 
+        if (type.startsWith('hotspot') || type.startsWith('associate')) {
+            return Array.isArray(val) && val.length >= Math.max(1, interaction.data.minAssociations || 1);
+        }
         return true;
     };
 
-    const isSubmitDisabled = activeData?.interactions?.some((interaction: any) => !isInteractionAnswered(interaction)) ?? true;
+    const answerable = activeData.interactions.filter((i: any) => i.data.responseIdentifier && !i.type.startsWith('media'));
+    const missingKey = answerable.some((i: any) => !activeData.responseDeclarations.some((rd: any) =>
+        rd.identifier === i.data.responseIdentifier && (i.type.startsWith('drawing') || rd.correctResponses.length)));
+    const isSubmitDisabled = !answerable.length || missingKey || answerable.some((i: any) => !isInteractionAnswered(i));
+    const frameProps = { styles: activeData.styles || [], stylesheets: activeData.stylesheets, enabled: voice !== 'off' };
+    const feedback = activeData.modalFeedbacks?.map((mf: any, i: number) => (
+        <ItemFrame key={i} {...frameProps} root={mf.element} title={`Explanation ${i + 1}`}/>
+    ));
 
     const totalItems = testItems.length;
     const answeredCount = isTest ? Object.values(submittedItems).filter(Boolean).length : (submitted ? 1 : 0);
@@ -1412,11 +1213,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
     return (
         <div className="qti-player-container" id="qti-player-root">
-            {/* Inject QTI-defined styles */}
-            {activeData.styles && activeData.styles.map((style: string, i: number) => (
-                <style key={i} dangerouslySetInnerHTML={{ __html: style }} />
-            ))}
-
+            <SpeechProvider key={activeItemId} voice={voice} report={report}>
             {isTest && (
                 <div className="test-header">
                     <div className="test-info">
@@ -1443,35 +1240,28 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                 </div>
             )}
 
-            <div className="qti-player-header">
-                {timeLeft !== null && (
+            {timeLeft !== null && (
                     <div className={`qti-timer ${timeLeft < 30 ? 'low' : ''}`}>
                         Time Remaining: {formatTime(timeLeft)}
                     </div>
-                )}
-            </div>
-
-            <div className="qti-content">
-                <div className="qti-rendered-body">
-                    {renderContentWithInteractions()}
-                </div>
-            </div>
-
-            {!isTest && !submitted && (
-                <button
-                    className="btn-primary submit-btn"
-                    onClick={handleSubmit}
-                    disabled={isSubmitDisabled}
-                    style={{ opacity: isSubmitDisabled ? 0.5 : 1, cursor: isSubmitDisabled ? 'not-allowed' : 'pointer' }}
-                >
-                    Submit Answer
-                </button>
             )}
 
+            {activeData.itemBody?.[0]?.element && (
+                <ItemFrame {...frameProps} root={activeData.itemBody[0].element}
+                    title="Question" interaction={renderInteraction} />
+            )}
+            {!activeSubmitted && missingKey && <p role="status">Add a matching correct response in the XML to enable scoring.</p>}
+            {!isTest && !submitted && answerable.length > 0 && (
+                <div className="submit-row">
+                    <button type="button" className="btn-primary submit-btn" onClick={handleSubmit}
+                        disabled={isSubmitDisabled}>Submit Answer</button>
+                    {isSubmitDisabled && !missingKey && <small>Complete the question to submit.</small>}
+                </div>
+            )}
             {!isTest && submitted && (
                 <div className={`qti-results ${score < 100 ? 'incorrect' : 'correct'}`}>
                     <h4>Results</h4>
-                    <div className="score-display">Your Score: {score}%</div>
+                    <div className="score-display" role="status">Your Score: {score}%</div>
 
                     {Object.keys(perInteractionCorrect).length > 0 && (
                         <div className="per-interaction-feedback">
@@ -1485,9 +1275,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
                     {showFeedback && activeData.modalFeedbacks?.length > 0 && (
                         <div className="modal-feedback-display">
-                            {activeData.modalFeedbacks.map((mf: any, i: number) => (
-                                <div key={i} className="feedback-item" dangerouslySetInnerHTML={{ __html: mf.content }} />
-                            ))}
+                            {feedback}
                         </div>
                     )}
 
@@ -1503,7 +1291,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             {isTest && activeSubmitted && (!testSubmitted || reviewMode) && (
                 <div className={`qti-results ${activeScore < 100 ? 'incorrect' : 'correct'}`}>
                     <h4>Item Results</h4>
-                    <div className="score-display">Item Score: {activeScore}%</div>
+                    <div className="score-display" role="status">Item Score: {activeScore}%</div>
 
                     {Object.keys(activePerCorrect).length > 0 && (
                         <div className="per-interaction-feedback">
@@ -1517,9 +1305,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
 
                     {activeShowFeedback && activeData.modalFeedbacks?.length > 0 && (
                         <div className="modal-feedback-display">
-                            {activeData.modalFeedbacks.map((mf: any, i: number) => (
-                                <div key={i} className="feedback-item" dangerouslySetInnerHTML={{ __html: mf.content }} />
-                            ))}
+                            {feedback}
                         </div>
                     )}
 
@@ -1535,7 +1321,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
             {isTest && testSubmitted && (
                 <div className="qti-results test-summary">
                     <h4>Test Summary</h4>
-                    <div className="score-display">Overall Score: {overallScore}%</div>
+                    <div className="score-display" role="status">Overall Score: {overallScore}%</div>
                     <div className="summary-meta">Answered {answeredCount}/{totalItems}</div>
                     <div className="result-actions">
                         <button className="btn-secondary" onClick={downloadResultsJSON}>Download JSON</button>
@@ -1543,6 +1329,7 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
                     </div>
                 </div>
             )}
+            </SpeechProvider>
         </div>
     );
 };

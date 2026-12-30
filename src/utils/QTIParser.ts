@@ -8,6 +8,7 @@ export interface QTIData {
     outcomeDeclarations: any[];
     timeLimit?: number;
     styles?: string[];
+    stylesheets?: (string | null)[];
     responseProcessingTemplate?: string;
     assessmentTest?: {
         title: string;
@@ -65,11 +66,8 @@ export const parseQTI = (xml: string): QTIData => {
     const getTags = (parent: Element | Document, tagName: string) => {
         const v2 = Array.from(parent.getElementsByTagName(tagName));
         const v3 = Array.from(parent.getElementsByTagName(`qti-${tagName}`));
-        // Handle kebab-case: convert camelCase to kebab-case and try both
-        const kebab = tagName.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-        const v4 = tagName !== kebab ? Array.from(parent.getElementsByTagName(kebab)) : [];
-        const v5 = tagName !== kebab ? Array.from(parent.getElementsByTagName(`qti-${kebab}`)) : [];
-        return [...v2, ...v3, ...v4, ...v5];
+        // Callers already request both QTI 2 and QTI 3 spellings.
+        return [...v2, ...v3];
     };
 
     const parseAssessmentItem = (assessmentItem: Element, sectionMeta?: { identifier: string; title: string; timeLimit?: number }): QTIData => {
@@ -108,15 +106,14 @@ export const parseQTI = (xml: string): QTIData => {
             ...getTags(assessmentItem, 'drawingInteraction'),
             ...getTags(assessmentItem, 'media-interaction'),
             ...getTags(assessmentItem, 'mediaInteraction'),
-            ...getTags(assessmentItem, 'object'),
-            ...getTags(assessmentItem, 'qti-object')
-        ].map(interaction => {
+            ...getTags(assessmentItem, 'object')
+        ].filter(element => itemBody?.contains(element)).map(interaction => {
             const type = interaction.tagName.toLowerCase().replace('qti-', '');
             let interactionData: any = {
                 responseIdentifier: interaction.getAttribute('response-identifier') || interaction.getAttribute('responseIdentifier')
             };
 
-            if (type.includes('choice-interaction') || type.includes('choiceinteraction')) {
+            if (type === 'choice-interaction' || type === 'choiceinteraction') {
                 interactionData.orientation = interaction.getAttribute('orientation') || 'vertical';
                 interactionData.maxChoices = parseInt(interaction.getAttribute('max-choices') || interaction.getAttribute('maxChoices') || '1', 10);
                 interactionData.choices = getTags(interaction, 'simple-choice').concat(getTags(interaction, 'simpleChoice')).map(choice => ({
@@ -144,15 +141,6 @@ export const parseQTI = (xml: string): QTIData => {
                     identifier: choice.getAttribute('identifier'),
                     content: choice.innerHTML
                 }));
-                console.log(`Parsing ${type} (${interactionData.responseIdentifier}):`, {
-                    v2Choices: v2Choices.length,
-                    v3Choices: v3Choices.length, 
-                    totalChoices: interactionData.inlineChoices.length,
-                    choices: interactionData.inlineChoices
-                });
-                if (interactionData.inlineChoices.length === 0) {
-                    console.warn(`Parser: No inline choices found for ${type}`, interaction, interaction.innerHTML);
-                }
             } else if (type.includes('order-interaction') || type.includes('orderinteraction')) {
                 interactionData.choices = getTags(interaction, 'simple-choice').concat(getTags(interaction, 'simpleChoice')).map(choice => ({
                     identifier: choice.getAttribute('identifier'),
@@ -203,6 +191,7 @@ export const parseQTI = (xml: string): QTIData => {
                 const objectEl = getTag(interaction, 'object') || getTag(interaction, 'qti-object');
                 if (objectEl) {
                     interactionData.objectData = objectEl.getAttribute('data');
+                    interactionData.alt = objectEl.getAttribute('alt') ?? objectEl.textContent?.trim();
                     interactionData.objectType = objectEl.getAttribute('type');
                     interactionData.objectWidth = objectEl.getAttribute('width');
                     interactionData.objectHeight = objectEl.getAttribute('height');
@@ -216,6 +205,7 @@ export const parseQTI = (xml: string): QTIData => {
                 const objectEl = getTag(interaction, 'object') || getTag(interaction, 'qti-object');
                 if (objectEl) {
                     interactionData.objectData = objectEl.getAttribute('data');
+                    interactionData.alt = objectEl.getAttribute('alt') ?? objectEl.textContent?.trim();
                     interactionData.objectType = objectEl.getAttribute('type');
                     interactionData.objectWidth = objectEl.getAttribute('width');
                     interactionData.objectHeight = objectEl.getAttribute('height');
@@ -265,22 +255,24 @@ export const parseQTI = (xml: string): QTIData => {
         const modalFeedbacks = getTags(assessmentItem, 'modal-feedback').concat(getTags(assessmentItem, 'modalFeedback')).map(mf => ({
             outcomeIdentifier: mf.getAttribute('outcome-identifier') || mf.getAttribute('outcomeIdentifier'),
             identifier: mf.getAttribute('identifier'),
-            content: mf.innerHTML
+            content: mf.innerHTML, element: mf
         }));
 
         // Extract styles
-        const styles = getTags(xmlDoc, 'style').map(s => s.textContent || '');
+        const styles = getTags(assessmentItem, 'style').map(s => s.textContent || '');
+        const stylesheets = getTags(assessmentItem, 'stylesheet')
+            .map(node => node.getAttribute('href')).filter(Boolean);
 
         return {
             identifier,
             title,
-            itemBody: [{ type: 'raw', content: bodyHTML }],
+            itemBody: [{ type: 'raw', content: bodyHTML, element: itemBody }],
             interactions,
             responseDeclarations,
             modalFeedbacks,
             outcomeDeclarations: [],
             timeLimit,
-            styles,
+            styles, stylesheets,
             responseProcessingTemplate,
             sectionIdentifier: sectionMeta?.identifier,
             sectionTitle: sectionMeta?.title,
