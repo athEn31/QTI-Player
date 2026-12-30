@@ -51,10 +51,13 @@ const QTIPlayer: React.FC<QTIPlayerProps> = ({ data }) => {
     const sectionTitle = activeData?.sectionTitle;
 
     useEffect(() => {
-        // MathJax typesetting if available
-        if ((window as any).MathJax) {
-            (window as any).MathJax.typesetPromise();
-        }
+        // index.html sets the configuration before the async MathJax script loads.
+        const mathJax = (window as Window & {
+            MathJax?: { typesetPromise?: () => Promise<void> };
+        }).MathJax;
+        mathJax?.typesetPromise?.().catch(error => {
+            console.warn('MathJax could not typeset the preview', error);
+        });
     }, [activeSubmitted, activeData]);
 
     useEffect(() => {

@@ -137,7 +137,7 @@ const RenderPage: React.FC = () => {
                 <div className="section-header">
                     <h2>Live Preview</h2>
                 </div>
-                <div className={`preview-container theme-${theme}`}>
+                <div className={`preview-container theme-${theme}`} role="region" aria-label="Live Preview" tabIndex={0}>
                     {parsedData ? (
                         <QTIPlayer data={parsedData} />
                     ) : (
@@ -145,10 +145,9 @@ const RenderPage: React.FC = () => {
                             <p>Your rendered question will appear here.</p>
                         </div>
                     )}
+                    <AdBanner slot="3333333333" format="rectangle" />
                 </div>
             </div>
-
-            <AdBanner slot="3333333333" format="rectangle" />
         </div>
     );
 };

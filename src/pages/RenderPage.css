@@ -1,29 +1,14 @@
 .render-page {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100vh;
+    height: 100dvh;
     gap: 1rem;
     padding: 1rem;
     background-color: var(--bg-color);
 }
 
-.editor-section {
-    display: flex;
-    flex-direction: column;
-    background: white;
-    border-radius: var(--radius);
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow);
-    position: sticky;
-    top: 1rem;
-    z-index: 100;
-    min-height: 250px;
-    height: 350px;
-    max-height: 80vh;
-    resize: vertical;
-    overflow: hidden;
-}
-
+.editor-section,
 .preview-section {
     display: flex;
     flex-direction: column;
@@ -31,10 +16,36 @@
     border-radius: var(--radius);
     border: 1px solid var(--border-color);
     box-shadow: var(--shadow);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.editor-section {
+    flex: none;
+    height: min(350px, 42%);
+    min-height: min(250px, 35%);
+    max-height: 60%;
+    resize: vertical;
+}
+
+.preview-section {
+    flex: 1;
+}
+
+.render-page .xml-code-editor-container {
+    flex: 1;
+    min-height: 0;
+}
+
+.render-page .xml-input,
+.preview-container {
+    overscroll-behavior: contain;
 }
 
 .section-header {
     display: flex;
+    flex: none;
+    gap: 0.5rem;
     justify-content: space-between;
     align-items: center;
     padding: 0.75rem 1.5rem;
@@ -50,7 +61,10 @@
 
 
 .preview-container {
-    padding: 2rem;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: clamp(0.75rem, 3vw, 2rem);
 }
 
 .empty-preview {
@@ -107,6 +121,30 @@
 @media (min-height: 800px) {
     .render-page {
         gap: 1.5rem;
+    }
+}
+
+@media (max-width: 600px), (max-height: 550px) {
+    .render-page {
+        gap: 0.5rem;
+        padding: 0.5rem;
+    }
+
+    .render-page .section-header {
+        padding: 0.4rem 0.6rem;
+    }
+
+    .render-page .section-header h2 {
+        font-size: 0.95rem;
+    }
+
+    .render-page .section-header .btn-primary {
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+    }
+
+    .render-page .xml-input {
+        padding-inline: 0.5rem;
     }
 }
 
