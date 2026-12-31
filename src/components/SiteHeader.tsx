@@ -7,7 +7,7 @@ const SiteHeader: React.FC = () => {
     <header className="site-header">
       <nav className="landing-nav" aria-label="Primary">
         <div className="nav-brand">
-          <img src="/logo.png" alt="QTIElite logo" className="app-logo" width={48} height={48} />
+          <img src="/logo.svg" alt="QTI Elite logo" className="app-logo" width={40} height={40} />
           <span className="brand-name">QTIElite</span>
         </div>
         <div className="nav-links">

@@ -95,7 +95,7 @@ const InlineChoiceBuilder: React.FC<Props> = ({ state, onChange }) => {
                                     />
                                 </div>
                             ))}
-                            <button className="btn-secondary" onClick={() => addOption(blankId)}>+ Add Option</button>
+                            <button className="btn-secondary" onClick={() => addOption(blankId)}>{'+\u00A0\u00A0Add Option'}</button>
                         </div>
                     ))
                 ) : (

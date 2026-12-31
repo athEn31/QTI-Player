@@ -105,7 +105,7 @@ const HottextBuilder: React.FC<Props> = ({ state, onChange }) => {
                         <button className="btn-icon delete" onClick={() => removeChoice(index)}>×</button>
                     </div>
                 ))}
-                <button className="btn-secondary" onClick={addChoice}>+ Add Hottext Choice</button>
+                <button className="btn-secondary" onClick={addChoice}>{'+\u00A0\u00A0Add Hottext Choice'}</button>
             </div>
         </div>
     );

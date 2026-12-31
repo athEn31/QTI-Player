@@ -156,6 +156,10 @@
     color: var(--ink);
 }
 
+.form-group select {
+    padding-right: 2.35rem;
+}
+
 .form-group input:focus,
 .form-group textarea:focus,
 .form-group select:focus {

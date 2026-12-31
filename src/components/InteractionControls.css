@@ -30,7 +30,7 @@
   :where(input[type=radio], input[type=checkbox]) { accent-color: #15294b; }
   :where(input[type=text], input[type=number], select) {
     border: 1px solid #9fb1c8;
-    background: #ffffff;
+    background-color: #ffffff;
     border-radius: 8px;
     padding: 0.45rem 0.7rem;
     min-height: 2.3rem;
@@ -38,7 +38,7 @@
   :where(select) {
     border-color: #cbd7e5;
     border-radius: 99px;
-    padding: 0.4rem 1rem;
+    padding: 0.4rem 2.25rem 0.4rem 1rem;
   }
   :where(img, video) { max-width: 100%; height: auto; }
   :where(table) { border-collapse: collapse; }

@@ -1,17 +1,23 @@
-# QTI Elite — Online QTI Renderer, QTI Player & Assessment Tools
+# QTI Elite — Online QTI Renderer, Graph Plotter & Assessment Tools
 
-> QTI Elite is a free, client-side web application for rendering, testing, building, and debugging IMS QTI (Question & Test Interoperability) 2.1, 2.2, and 3.0 XML items and `.zip` content packages directly in the browser.
+> QTI Elite is a free, client-side web application for rendering, testing, building, and auditing IMS QTI (Question & Test Interoperability) 2.1, 2.2, and 3.0 XML items and `.zip` content packages, plus plotting interactive 2D & 3D math graphs and geometric constructions directly in the browser.
 
 ## Live Tools
 
 - **QTI Renderer (QTI Player)**: https://qti-player-phi.vercel.app/render
   - Paste QTI 2.1, 2.2, or 3.0 XML or drag-and-drop `.xml` / `.zip` IMS packages.
-  - Supports Choice, Inline Choice, Text Entry, Extended Text, Match (tabular & drag-and-drop sorting), Gap Match, Order, Hottext, Slider, and Media interactions.
-  - Evaluates QTI response processing (`match_correct`, `map_response`, and custom `<qti-response-condition>` rules), displays feedback cards, and supports stimuli passages, MathML, SVG graphics, custom `<style>` / `<qti-stylesheet>`, `data-qti-audio` triggers, countdown timers, and built-in Read-Aloud (TTS with SSML/MathML support and word/sentence highlighting).
+  - Supports Choice, Inline Choice, Text Entry, Extended Text, Match (tabular & drag-and-drop sorting), Gap Match, Order, Hottext, Slider, and Media interactions, plus AI Fix and built-in Read-Aloud (TTS).
+- **2D & 3D Graph Studio (Online Graph Plotter)**: https://qti-player-phi.vercel.app/tools/graph-studio
+  - Plot 2D & 3D functions, implicit equations, polar & parametric curves, vectors, polygons, and surfaces with interactive sliders.
+  - Includes dynamic geometry tools (dependent points, segments, midpoints, intersections, shaded regions with area integration, triangles, conics, transforms) and crisp SVG/PNG export.
 - **QTI Builder (QTI Generator)**: https://qti-player-phi.vercel.app/generate
   - Visual form builder to create valid QTI XML items and open them directly in the QTI Renderer.
+- **QTI Accessibility Checker (WCAG 2.2 AA)**: https://qti-player-phi.vercel.app/tools/accessibility-checker
+  - Audits QTI XML for alt text, ARIA labels, keyboard focus, table headers, MathML speech, and contrast with 1-click safe auto-fixes.
 - **HTML Viewer**: https://qti-player-phi.vercel.app/html
   - Side-by-side HTML & CSS live previewer with an adjustable split divider and built-in TTS read-aloud.
+- **QTI 3.0 Snippet Library**: https://qti-player-phi.vercel.app/tools/snippet-library
+- **Print & PDF Worksheet Export**: https://qti-player-phi.vercel.app/tools/pdf-worksheet-export
 
 ## Documentation & Guides
 
@@ -22,6 +28,5 @@
 
 ## Key Facts
 
-- **Pricing**: Free (`$0`), runs 100% client-side in the browser with no sign-up or API key required.
-- **Standards Supported**: IMS QTI 2.1, QTI 2.2, QTI 3.0, MathML, SSML, IMS Content Packaging (`.zip`).
-- **Privacy**: XML items and packages are processed locally in the browser and never uploaded to a server.
+- **Pricing**: Free (`$0`) core tools running 100% client-side in the browser; optional AI Fix includes 10 free requests/day.
+- **Standards Supported**: IMS QTI 2.1, QTI 2.2, QTI 3.0, WCAG 2.2 AA, MathML, SSML, IMS Content Packaging (`.zip`).

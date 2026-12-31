@@ -100,7 +100,7 @@ const AssociateBuilder: React.FC<Props> = ({ state, onChange }) => {
                         <button className="btn-icon delete" onClick={() => removeItem(index)}>×</button>
                     </div>
                 ))}
-                <button className="btn-secondary" onClick={addItem}>+ Add Item</button>
+                <button className="btn-secondary" onClick={addItem}>{'+\u00A0\u00A0Add Item'}</button>
             </div>
 
             <div className="feedback-section">

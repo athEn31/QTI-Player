@@ -66,6 +66,23 @@ function ToolIcon({ slug }: { slug: string }) {
   }
 }
 
+function CategoryIcon({ cat }: { cat: 'All' | ToolDef['category'] }) {
+  switch (cat) {
+    case 'All':
+      return <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>;
+    case 'Core':
+      return <><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></>;
+    case 'Authoring':
+      return <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>;
+    case 'Validation':
+      return <><path d="M9 12l2 2 4-4" /><path d="M12 3l8 4v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V7l8-4z" /></>;
+    case 'Media & Accessibility':
+      return <><path d="M4 10v4h4l5 4V6l-5 4H4z" /><path d="M17 8a5 5 0 0 1 0 8" /></>;
+    case 'Packaging & Export':
+      return <><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 7v10l9 4 9-4V7" /><path d="M12 11v10" /></>;
+  }
+}
+
 export default function LandingPage() {
   const [category, setCategory] = useState<'All' | ToolDef['category']>('All');
 
@@ -82,24 +99,32 @@ export default function LandingPage() {
     <main className="tool-home">
       <div className="tool-home-shell">
         <header className="tool-home-header">
-          <div>
-            <h1>QTI Elite</h1>
-            <p>Everyday tools for QTI rendering, authoring, validation, and packaging.</p>
+          <div className="tool-home-brand">
+            <img src="/logo.svg" alt="QTI Elite logo" className="tool-home-logo" width={44} height={44} />
+            <div>
+              <h1>QTI Elite</h1>
+              <p>Everyday tools for QTI rendering, authoring, validation, and packaging.</p>
+            </div>
           </div>
-          <div className="tool-filters" role="tablist" aria-label="Tool categories">
+          <aside className="tool-filters" role="tablist" aria-label="Tool categories">
             {CATEGORIES.map(cat => (
               <button
                 key={cat}
                 type="button"
                 role="tab"
                 aria-selected={category === cat}
+                aria-label={cat}
+                title={cat}
+                data-label={cat}
                 className={category === cat ? 'is-active' : ''}
                 onClick={() => setCategory(cat)}
               >
-                {cat}
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <CategoryIcon cat={cat} />
+                </svg>
               </button>
             ))}
-          </div>
+          </aside>
         </header>
 
         <nav className="tool-grid" aria-label="Tools">
@@ -166,6 +191,14 @@ export default function LandingPage() {
             <Link to="/about">About</Link>
           </div>
         </section>
+
+        <footer className="tool-home-footer">
+          <div className="tool-home-footer-brand">
+            <img src="/logo.svg" alt="QTI Elite logo" width={28} height={28} />
+            <span>QTI Elite</span>
+          </div>
+          <small>Client-side QTI 2.1, 2.2 &amp; 3.0 Renderer, Builder &amp; HTML Viewer</small>
+        </footer>
       </div>
     </main>
   );

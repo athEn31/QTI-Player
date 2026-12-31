@@ -22,7 +22,7 @@ interface PageMetaConfig {
 export const usePageMeta = ({
   title,
   description,
-  canonicalUrl = 'https://qti-player-phi.vercel.app/',
+  canonicalUrl,
   ogImage = 'https://qti-player-phi.vercel.app/logo.png',
   ogTitle,
   ogDescription,
@@ -46,6 +46,10 @@ export const usePageMeta = ({
     }
     descMeta.setAttribute('content', description);
 
+    const resolvedCanonical =
+      canonicalUrl ||
+      `https://qti-player-phi.vercel.app${typeof window !== 'undefined' ? window.location.pathname : '/'}`;
+
     // Update canonical URL
     let canonicalLink = document.querySelector('link[rel="canonical"]');
     if (!canonicalLink) {
@@ -53,7 +57,7 @@ export const usePageMeta = ({
       canonicalLink.setAttribute('rel', 'canonical');
       document.head.appendChild(canonicalLink);
     }
-    canonicalLink.setAttribute('href', canonicalUrl);
+    canonicalLink.setAttribute('href', resolvedCanonical);
 
     // Update robots meta tag
     let robotsMeta = document.querySelector('meta[name="robots"]');
@@ -89,7 +93,7 @@ export const usePageMeta = ({
     updateOGTag('og:title', ogTitle || title);
     updateOGTag('og:description', ogDescription || description);
     updateOGTag('og:image', ogImage);
-    updateOGTag('og:url', canonicalUrl);
+    updateOGTag('og:url', resolvedCanonical);
     updateOGTag('og:type', ogType);
 
     // Update Twitter Card tags

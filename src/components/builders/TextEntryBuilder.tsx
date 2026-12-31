@@ -86,7 +86,7 @@ const TextEntryBuilder: React.FC<Props> = ({ state, onChange }) => {
                         )}
                     </div>
                 ))}
-                <button className="btn-secondary" onClick={addAnswer}>+ Add Alternative Answer</button>
+                <button className="btn-secondary" onClick={addAnswer}>{'+\u00A0\u00A0Add Alternative Answer'}</button>
             </div>
         </div>
     );

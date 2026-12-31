@@ -90,7 +90,7 @@ const ChoiceBuilder: React.FC<Props> = ({ state, onChange }) => {
                         <button className="btn-icon delete" onClick={() => removeOption(index)}>×</button>
                     </div>
                 ))}
-                <button className="btn-secondary" onClick={addOption}>+ Add Option</button>
+                <button className="btn-secondary" onClick={addOption}>{'+\u00A0\u00A0Add Option'}</button>
             </div>
 
             <div className="feedback-section">

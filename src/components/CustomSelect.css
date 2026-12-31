@@ -1,0 +1,104 @@
+.custom-select {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--line, #cbd7e5);
+  border-radius: 99px;
+  padding: 0.45rem 1.05rem 0.45rem 1.1rem;
+  min-height: 2.4rem;
+  background-color: var(--card, #ffffff);
+  color: var(--ink, #15294b);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.custom-select-trigger:hover:not(:disabled) {
+  border-color: #8fa3bd;
+}
+
+.custom-select-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.custom-select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-chevron {
+  flex: 0 0 auto;
+  color: var(--ink, #15294b);
+  transition: transform 0.18s ease;
+}
+
+.custom-select.is-open .custom-select-chevron {
+  transform: rotate(180deg);
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 900;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(90vw, 22rem);
+  max-height: 16rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background-color: var(--card, #ffffff);
+  border: 1px solid var(--line, #cbd7e5);
+  border-radius: 16px;
+  box-shadow: 0 14px 34px rgb(21 41 75 / 0.14);
+}
+
+.custom-select.is-up .custom-select-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.custom-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.48rem 0.75rem;
+  border: 0 !important;
+  border-radius: 10px !important;
+  min-height: 0 !important;
+  background-color: transparent !important;
+  color: var(--ink, #15294b);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.custom-select-option:hover:not(:disabled) {
+  background-color: var(--bg, #e6eef6) !important;
+}
+
+.custom-select-option.is-selected {
+  background-color: var(--tint, #e3ecf8) !important;
+  font-weight: 600;
+}
+
+.custom-select-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

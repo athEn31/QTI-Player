@@ -132,7 +132,7 @@ const HotspotBuilder: React.FC<Props> = ({ state, onChange }) => {
                         <button className="btn-icon delete" onClick={(e) => { e.stopPropagation(); onChange({ ...state, hotspots: state.hotspots.filter((_, i) => i !== index) }); }}>×</button>
                     </div>
                 ))}
-                <button className="btn-secondary" onClick={addHotspot}>+ Add Hotspot</button>
+                <button className="btn-secondary" onClick={addHotspot}>{'+\u00A0\u00A0Add Hotspot'}</button>
             </div>
         </div>
     );

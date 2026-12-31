@@ -132,7 +132,7 @@ const UNSAFE_CSS = /expression\s*\(|-moz-binding|javascript\s*:|vbscript\s*:/i;
 const SAFE_URL = /url\s*\(\s*(['"]?)(?!https:\/\/|data:image\/|#)[^)]+\1\s*\)/i;
 const MNS = 'http://www.w3.org/1998/Math/MathML';
 const SNS = 'http://www.w3.org/2000/svg';
-const BLOCK_Q = ['choice-interaction', 'match-interaction', 'gap-match-interaction', 'order-interaction', 'hottext-interaction', 'slider-interaction'];
+const BLOCK_Q = ['choice-interaction', 'match-interaction', 'gap-match-interaction', 'graphic-gap-match-interaction', 'hotspot-interaction', 'order-interaction', 'hottext-interaction', 'slider-interaction'];
 const WORDS: Record<string, string[]> = {
     en: ['Option', 'blank', 'Image', 'Choices'],
     hi: ['विकल्प', 'रिक्त स्थान', 'चित्र', 'विकल्प'],
@@ -213,7 +213,7 @@ function decodeBytes(u8: Uint8Array): string {
     }
 }
 
-async function unzip(buf: ArrayBuffer): Promise<Map<string, Uint8Array>> {
+export async function unzip(buf: ArrayBuffer): Promise<Map<string, Uint8Array>> {
     const dv = new DataView(buf);
     const u8 = new Uint8Array(buf);
     const out = new Map<string, Uint8Array>();
@@ -423,6 +423,24 @@ const opt = (tag: string, o: Record<string, string>, x = '') =>
     Object.entries(o).map(([k, v]) => `<qti-${tag} identifier="${k}"${x}>${v}</qti-${tag}>`).join('\n        ');
 
 export const QTI_SAMPLES: Record<string, string> = {
+    'Drag and drop': q3(
+        'drag-drop',
+        'Animal habitats',
+        'multiple',
+        'directedPair',
+        ['A1 LAND', 'A2 LAND', 'A3 WATER', 'A4 WATER', 'A5 AIR', 'A6 AIR'],
+        `<qti-match-interaction response-identifier="RESPONSE" max-associations="6" shuffle="true">
+      <qti-prompt>Drag and drop each animal into its habitat.</qti-prompt>
+      <qti-simple-match-set>
+        ${opt('simple-associable-choice', { A1: 'Lion', A2: 'Elephant', A3: 'Dolphin', A4: 'Octopus', A5: 'Eagle', A6: 'Butterfly' }, ' match-max="1"')}
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        ${opt('simple-associable-choice', { LAND: 'Land', WATER: 'Water', AIR: 'Air' }, ' match-max="6"')}
+      </qti-simple-match-set>
+    </qti-match-interaction>`,
+        fb('<p><strong>Lion</strong> and <strong>Elephant</strong> live on land, <strong>Dolphin</strong> and <strong>Octopus</strong> live in water, and <strong>Eagle</strong> and <strong>Butterfly</strong> fly in the air.</p>'),
+        RPF
+    ),
     'Sort into groups': q3('sort', 'Prefixes', 'multiple', 'directedPair', ['W1 PRE', 'W2 PRE', 'W3 MIS', 'W4 MIS'], `<qti-match-interaction response-identifier="RESPONSE" max-associations="4" shuffle="true">
       <qti-prompt>Sort each word by its prefix.</qti-prompt>
       <qti-simple-match-set>
@@ -473,7 +491,10 @@ export const QTI_SAMPLES: Record<string, string> = {
     </qti-choice-interaction>`, '', undefined, 'hi-IN'),
 };
 
-export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: string } = {}): () => void {
+export function mountQTIRenderer(
+    rootEl: HTMLElement,
+    options: { initialXml?: string; onRender?: () => void } = {}
+): () => void {
     const $ = <T extends Element = HTMLElement>(s: string): T => rootEl.querySelector<T>(s)!;
 
     let pkg: QtiPackage | null = null;
@@ -940,6 +961,9 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
         for (const c of (n.getAttribute('class') || '').split(/\s+/)) {
             if (c && !c.startsWith('x-')) el.classList.add(c);
         }
+        if (n.getAttribute('style') || n.getAttribute('class')) {
+            el.setAttribute('data-styled', 'true');
+        }
         const css = n.getAttribute('style');
         if (css && 'style' in el) {
             const t = document.createElement('i').style;
@@ -1125,15 +1149,16 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
         }
 
         function tile(s: string, from: string | null) {
-            const e = h('span', {
-                class: 'x-tile',
+            const srcNode = srcs.get(s)!.node;
+            const e = dress(srcNode, h('span', {
                 role: 'button',
                 tabindex: lock ? null : '0',
                 'aria-disabled': lock ? 'true' : null,
                 'aria-pressed': lock ? null : String(sel?.s === s && sel?.from === from),
                 'data-s': s,
-            });
-            e.append(renderKids(srcs.get(s)!.node, ctx));
+            }), ctx);
+            e.classList.add('x-tile');
+            e.append(renderKids(srcNode, ctx));
             if (from) stamp(e, good(ctx, rid, s + ' ' + from));
             if (!lock) {
                 const pick = (ev: Event) => {
@@ -1266,8 +1291,16 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
         object(n, ctx) {
             const type = n.getAttribute('type') || '';
             if (/^(audio|video)\//.test(type)) return media(type.split('/')[0] as 'audio' | 'video', n, ctx);
-            const u = (/^image\//.test(type) || /\.(png|jpe?g|gif|svg|webp)$/i.test(n.getAttribute('data') || '')) && assetURL(ctx.base, n.getAttribute('data'), ctx.it);
-            if (u) return dress(n, h('img', { src: u, alt: clean(n.textContent || '') }), ctx);
+            const dataAttr = n.getAttribute('data') || '';
+            const u = (/^image\//.test(type) || /\.(png|jpe?g|gif|svg|webp)$/i.test(dataAttr) || /^data:image\//i.test(dataAttr)) && assetURL(ctx.base, dataAttr, ctx.it);
+            if (u) {
+                const img = h('img', { src: u, alt: clean(n.textContent || '') });
+                for (const a of ['width', 'height']) {
+                    const v = n.getAttribute(a);
+                    if (v != null) img.setAttribute(a, v);
+                }
+                return dress(n, img, ctx);
+            }
             ctx.it.warn.add('Embedded object not shown: ' + type);
             const e = h('div');
             e.append(renderKids(n, ctx));
@@ -1492,7 +1525,7 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
                 return box;
             }
             const tray = h('div', { class: 'x-tray' });
-            const zones = new Map(tgt.map(t => [id(t), { el: h('td'), max: mx(t) }]));
+            const zones = new Map(tgt.map(t => [id(t), { el: dress(t, h('td'), ctx), max: mx(t) }]));
             box.append(tray, h('table', { class: 'x-sort' }, h('tr', {}, ...tgt.map(t => cell('th', t))), h('tr', {}, ...[...zones.values()].map(z => z.el))));
             tiles(ctx, rid, new Map(src.map(s => [id(s), { node: s, max: 1 }])), zones, tray, maxAll);
             return box;
@@ -1504,8 +1537,9 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
             const tray = h('div', { class: 'x-tray' });
             const c2: RenderCtx = { ...ctx, gaps: new Map() };
             const src = shuffled(it, rid, kids(n).filter(e => ['gap-text', 'gap-img'].includes(kind(e))), at(n, 'shuffle') === 'true');
+            const maxAll = Number(at(n, 'max-associations') ?? 0);
             box.append(tray, renderKids(n, c2, ['prompt', 'gap-text', 'gap-img']));
-            tiles(ctx, rid, new Map(src.map(s => [at(s, 'identifier') || '', { node: s, max: Number(at(s, 'match-max') ?? 1) }])), c2.gaps!, tray);
+            tiles(ctx, rid, new Map(src.map(s => [at(s, 'identifier') || '', { node: s, max: Number(at(s, 'match-max') ?? 1) }])), c2.gaps!, tray, maxAll);
             return box;
         },
         gap(n, ctx) {
@@ -1513,6 +1547,208 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
             e.classList.add('x-gap');
             ctx.gaps?.set(at(n, 'identifier') || '', { el: e, max: 1 });
             return e;
+        },
+        'hotspot-interaction'(n, ctx) {
+            const it = ctx.it;
+            const rid = at(n, 'response-identifier') || '';
+            const d = declOf(it, rid);
+            const multi = d.c !== 'single';
+            const max = Number(at(n, 'max-choices') ?? (multi ? 0 : 1));
+            const min = Number(at(n, 'min-choices') || 0);
+            const box = frame(n, ctx);
+            const stage = h('div', { class: 'x-stage' });
+            const bgNode = kids(n).find(c => ['img', 'object', 'svg'].includes(kind(c)) || c.localName === 'svg');
+            const bgEl = bgNode ? (renderNode(bgNode, ctx) as HTMLElement | null) : null;
+            if (bgEl) stage.append(bgEl);
+
+            const svg = document.createElementNS(SNS, 'svg');
+            svg.setAttribute('class', 'x-hotspot-overlay');
+            svg.setAttribute('preserveAspectRatio', 'none');
+            svg.setAttribute('role', multi ? 'group' : 'radiogroup');
+            if (box.getAttribute('aria-labelledby')) svg.setAttribute('aria-labelledby', box.getAttribute('aria-labelledby')!);
+
+            const choices = kids(n, 'hotspot-choice');
+            const shapeEls: SVGElement[] = [];
+            const selected = new Set((valueOf(ctx, rid)?.v || []).map(String));
+            const lock = locked(ctx);
+
+            const resolveDims = (): [number, number] => {
+                const attrW = parseFloat(bgNode?.getAttribute('width') || '');
+                const attrH = parseFloat(bgNode?.getAttribute('height') || '');
+                if (attrW > 0 && attrH > 0) return [attrW, attrH];
+                const imgEl = stage.querySelector<HTMLImageElement>('img');
+                if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                    return [attrW > 0 ? attrW : imgEl.naturalWidth, attrH > 0 ? attrH : imgEl.naturalHeight];
+                }
+                const svgBg = bgNode?.localName === 'svg' ? bgNode : null;
+                const vb = svgBg?.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+                if (vb && vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+                    return [attrW > 0 ? attrW : vb[2], attrH > 0 ? attrH : vb[3]];
+                }
+                const src = imgEl?.getAttribute('src') || '';
+                if (src.startsWith('data:image/svg+xml')) {
+                    try {
+                        const rawSvg = src.includes(';base64,')
+                            ? atob(src.split(';base64,')[1])
+                            : decodeURIComponent(src.split(',')[1] || '');
+                        const vbM = /viewBox=["']\s*[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(rawSvg);
+                        if (vbM) return [attrW > 0 ? attrW : Number(vbM[1]), attrH > 0 ? attrH : Number(vbM[2])];
+                    } catch { /* ignore */ }
+                }
+                return [attrW > 0 ? attrW : stage.clientWidth || 600, attrH > 0 ? attrH : stage.clientHeight || 400];
+            };
+
+            const syncViewBox = () => {
+                const [w, hPx] = resolveDims();
+                svg.setAttribute('viewBox', `0 0 ${w} ${hPx}`);
+            };
+
+            choices.forEach(hc => {
+                const id = at(hc, 'identifier') || '';
+                const shape = (at(hc, 'shape') || 'rect').toLowerCase();
+                const nums = (at(hc, 'coords') || '').trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+                let shapeEl: SVGElement;
+
+                if (shape === 'circle' && nums.length >= 3) {
+                    shapeEl = document.createElementNS(SNS, 'circle');
+                    shapeEl.setAttribute('cx', String(nums[0]));
+                    shapeEl.setAttribute('cy', String(nums[1]));
+                    shapeEl.setAttribute('r', String(Math.max(0, nums[2])));
+                } else if (shape === 'ellipse' && nums.length >= 4) {
+                    shapeEl = document.createElementNS(SNS, 'ellipse');
+                    shapeEl.setAttribute('cx', String(nums[0]));
+                    shapeEl.setAttribute('cy', String(nums[1]));
+                    shapeEl.setAttribute('rx', String(Math.max(0, nums[2])));
+                    shapeEl.setAttribute('ry', String(Math.max(0, nums[3])));
+                } else if (shape === 'poly' && nums.length >= 6) {
+                    shapeEl = document.createElementNS(SNS, 'polygon');
+                    const pts: string[] = [];
+                    for (let i = 0; i + 1 < nums.length; i += 2) {
+                        pts.push(`${nums[i]},${nums[i + 1]}`);
+                    }
+                    shapeEl.setAttribute('points', pts.join(' '));
+                } else {
+                    shapeEl = document.createElementNS(SNS, 'rect');
+                    const [x1 = 0, y1 = 0, x2 = 40, y2 = 40] = nums;
+                    shapeEl.setAttribute('x', String(Math.min(x1, x2)));
+                    shapeEl.setAttribute('y', String(Math.min(y1, y2)));
+                    shapeEl.setAttribute('width', String(Math.abs(x2 - x1)));
+                    shapeEl.setAttribute('height', String(Math.abs(y2 - y1)));
+                }
+
+                const on = selected.has(id);
+                const label = at(hc, 'hotspot-label') || at(hc, 'aria-label') || id;
+                dress(hc, shapeEl, ctx);
+                shapeEl.classList.add('x-hotspot-shape');
+                shapeEl.setAttribute('role', 'button');
+                shapeEl.setAttribute('aria-pressed', String(on));
+                shapeEl.setAttribute('aria-label', label);
+                if (!lock) {
+                    shapeEl.setAttribute('tabindex', '0');
+                } else {
+                    shapeEl.setAttribute('aria-disabled', 'true');
+                }
+
+                if (on && !ctx.review && it.result) {
+                    const ok = good(ctx, rid, id);
+                    if (ok === true) shapeEl.classList.add('x-good');
+                    else if (ok === false) shapeEl.classList.add('x-wrong');
+                }
+
+                if (!lock) {
+                    const toggle = (ev: Event) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        if (selected.has(id)) {
+                            selected.delete(id);
+                        } else {
+                            if (!multi || max === 1) {
+                                selected.clear();
+                                shapeEls.forEach(el => el.setAttribute('aria-pressed', 'false'));
+                            } else if (max > 0 && selected.size >= max) {
+                                return toast(`You can choose up to ${max}.`);
+                            }
+                            selected.add(id);
+                        }
+                        shapeEl.setAttribute('aria-pressed', String(selected.has(id)));
+                        setRes(ctx, rid, mk(d.c, d.b, [...selected]));
+                    };
+                    shapeEl.addEventListener('click', toggle);
+                    shapeEl.addEventListener('keydown', ev => {
+                        const ke = ev as KeyboardEvent;
+                        if (ke.key === 'Enter' || ke.key === ' ') toggle(ev);
+                    });
+                }
+
+                it.labels[rid + '|' + id] = label;
+                shapeEls.push(shapeEl);
+                svg.append(shapeEl);
+            });
+
+            syncViewBox();
+            stage.querySelector('img')?.addEventListener('load', syncViewBox);
+            stage.append(svg);
+            if (min > 0 && !ctx.review) it.checks.push(() => ((it.st.res[rid]?.v.length || 0) < min ? `Choose at least ${min}.` : null));
+            box.append(stage);
+            return box;
+        },
+        'graphic-gap-match-interaction'(n, ctx) {
+            const it = ctx.it;
+            const rid = at(n, 'response-identifier') || '';
+            const box = frame(n, ctx);
+            const tray = h('div', { class: 'x-tray' });
+            const stage = h('div', { class: 'x-stage' });
+            const bgNode = kids(n).find(c => ['img', 'object'].includes(kind(c)));
+            const bgEl = bgNode ? (renderNode(bgNode, ctx) as HTMLElement | null) : null;
+            if (bgEl) stage.append(bgEl);
+
+            const src = shuffled(it, rid, kids(n).filter(e => ['gap-text', 'gap-img'].includes(kind(e))), at(n, 'shuffle') === 'true');
+            const hotspots = kids(n, 'associable-hotspot');
+            const zones = new Map<string, { el: HTMLElement; max: number }>();
+
+            const positionAll = () => {
+                const imgEl = stage.querySelector<HTMLImageElement>('img');
+                const w = Number(bgNode?.getAttribute('width')) || imgEl?.naturalWidth || stage.clientWidth || 600;
+                const hPx = Number(bgNode?.getAttribute('height')) || imgEl?.naturalHeight || stage.clientHeight || 400;
+                hotspots.forEach(hs => {
+                    const id = at(hs, 'identifier') || '';
+                    const zEl = zones.get(id)?.el;
+                    if (!zEl) return;
+                    const shape = (at(hs, 'shape') || 'rect').toLowerCase();
+                    const nums = (at(hs, 'coords') || '0,0,60,40').split(/[\s,]+/).map(Number);
+                    let x1 = 0; let y1 = 0; let x2 = 60; let y2 = 40;
+                    if (shape === 'circle' && nums.length >= 3) {
+                        x1 = nums[0] - nums[2]; y1 = nums[1] - nums[2];
+                        x2 = nums[0] + nums[2]; y2 = nums[1] + nums[2];
+                    } else if (shape === 'poly' && nums.length >= 4) {
+                        const xs = nums.filter((_, i) => i % 2 === 0);
+                        const ys = nums.filter((_, i) => i % 2 === 1);
+                        x1 = Math.min(...xs); x2 = Math.max(...xs);
+                        y1 = Math.min(...ys); y2 = Math.max(...ys);
+                    } else if (nums.length >= 4) {
+                        [x1, y1, x2, y2] = nums;
+                    }
+                    zEl.style.left = `${(x1 / w) * 100}%`;
+                    zEl.style.top = `${(y1 / hPx) * 100}%`;
+                    zEl.style.width = `${(Math.max(1, x2 - x1) / w) * 100}%`;
+                    zEl.style.height = `${(Math.max(1, y2 - y1) / hPx) * 100}%`;
+                });
+            };
+
+            hotspots.forEach(hs => {
+                const id = at(hs, 'identifier') || '';
+                const zEl = dress(hs, h('div'), ctx);
+                zEl.classList.add('x-dropzone');
+                zones.set(id, { el: zEl, max: Number(at(hs, 'match-max') ?? 1) });
+                stage.append(zEl);
+            });
+
+            positionAll();
+            stage.querySelector('img')?.addEventListener('load', positionAll);
+            const maxAll = Number(at(n, 'max-associations') ?? 0);
+            box.append(tray, stage);
+            tiles(ctx, rid, new Map(src.map(s => [at(s, 'identifier') || '', { node: s, max: Number(at(s, 'match-max') ?? 1) }])), zones, tray, maxAll);
+            return box;
         },
         'order-interaction'(n, ctx) {
             const it = ctx.it;
@@ -1661,8 +1897,9 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
                             const scoped = rule.selectorText
                                 .split(',')
                                 .map(s => {
-                                    const t = s.trim();
+                                    let t = s.trim();
                                     if (!t) return t;
+                                    t = t.replace(/#(?!q-)([A-Za-z_][\w-]*)/g, '#q-$1');
                                     if (/^(html|body|:root)\b/i.test(t)) return t.replace(/^(html|body|:root)\b/i, '.qti-item-scope');
                                     return `.qti-item-scope ${t}`;
                                 })
@@ -1719,12 +1956,25 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
         const k = kind(el);
         if (DROP.has(k)) return null;
         if (k === 'style' || k === 'stylesheet') {
-            const href = at(el, 'href');
-            if (href && pkg) {
-                const p = resolvePath(ctx.base, href);
-                const key = pkg.files.has(p) ? p : [...pkg.files.keys()].find(fk => fk.toLowerCase() === p.toLowerCase());
-                if (key) return h('style', {}, scopeItemCSS(decodeBytes(pkg.files.get(key)!)));
-                ctx.it.warn.add('Stylesheet not found: ' + p);
+            const href = at(el, 'href')?.trim();
+            if (href) {
+                const dataCss = /^data:text\/css\s*(?:;([^,]*))?,([\s\S]*)$/i.exec(href);
+                if (dataCss) {
+                    const isBase64 = /;?\s*base64\b/i.test(dataCss[1] || '');
+                    let cssText = '';
+                    try {
+                        cssText = isBase64 ? atob(dataCss[2].replace(/\s+/g, '')) : decodeURIComponent(dataCss[2]);
+                    } catch {
+                        cssText = dataCss[2];
+                    }
+                    return cssText.trim() ? h('style', {}, scopeItemCSS(cssText)) : null;
+                }
+                if (pkg) {
+                    const p = resolvePath(ctx.base, href);
+                    const key = pkg.files.has(p) ? p : [...pkg.files.keys()].find(fk => fk.toLowerCase() === p.toLowerCase());
+                    if (key) return h('style', {}, scopeItemCSS(decodeBytes(pkg.files.get(key)!)));
+                    ctx.it.warn.add('Stylesheet not found: ' + p);
+                }
                 return null;
             }
             const cssText = el.textContent || '';
@@ -2234,6 +2484,7 @@ export function mountQTIRenderer(rootEl: HTMLElement, options: { initialXml?: st
         $('#meta').hidden = $('#card').hidden = false;
         loadVoices();
         debug();
+        options.onRender?.();
     }
 
     function submit(force = false) {

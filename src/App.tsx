@@ -12,6 +12,10 @@ const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage'));
+const GraphStudioPage = lazy(() => import('./pages/GraphStudioPage'));
+const SnippetLibraryPage = lazy(() => import('./pages/SnippetLibraryPage'));
+const WorksheetExportPage = lazy(() => import('./pages/WorksheetExportPage'));
+const AccessibilityCheckerPage = lazy(() => import('./pages/AccessibilityCheckerPage'));
 
 const RouteMetaUpdater: React.FC = () => {
   const location = useLocation();
@@ -52,6 +56,10 @@ const App: React.FC = () => {
                 </ErrorBoundary>
               }
             />
+            <Route path="/tools/graph-studio" element={<GraphStudioPage />} />
+            <Route path="/tools/snippet-library" element={<SnippetLibraryPage />} />
+            <Route path="/tools/pdf-worksheet-export" element={<WorksheetExportPage />} />
+            <Route path="/tools/accessibility-checker" element={<AccessibilityCheckerPage />} />
             <Route path="/tools/:slug" element={<ComingSoonPage />} />
           </Routes>
         </Suspense>

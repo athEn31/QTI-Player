@@ -1,0 +1,71 @@
+.worksheet-tool { min-height: 100vh; padding: 1.25rem 1.5rem 2.5rem; background: var(--bg); color: var(--ink); font: 15px/1.55 Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.worksheet-shell { max-width: 73rem; margin: auto; }
+.worksheet-header { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.25rem; }
+.worksheet-header h1 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.worksheet-tool .x-home { display: inline-grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink); text-decoration: none; }
+.worksheet-tool .x-home:hover { border-color: #8fa3bd; background: var(--tint); }
+.worksheet-tool :focus-visible { outline: 3px solid #2d6cdf; outline-offset: 2px; }
+.worksheet-tool :is(button, select) { border: 1px solid var(--line); border-radius: 99px; padding: .45rem 1.1rem; min-height: 2.4rem; background-color: var(--card); color: inherit; font: inherit; }
+.worksheet-tool select { padding-right: 2.35rem; }
+.worksheet-tool button:hover:not(:disabled), .worksheet-tool select:hover { border-color: #8fa3bd; }
+.worksheet-tool button:disabled { opacity: .5; cursor: default; }
+.worksheet-tool button.worksheet-primary { padding: .7rem 1.9rem; background: var(--navy); border-color: var(--navy); color: white; font-weight: 600; }
+.worksheet-tool button.worksheet-primary:hover:not(:disabled) { background: var(--navy2); border-color: var(--navy2); }
+.worksheet-workspace { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.worksheet-controls { display: grid; gap: 1.25rem; min-width: 0; }
+.worksheet-card, .worksheet-preview { min-width: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--card); box-shadow: var(--shadow); }
+.worksheet-card { padding: 1.5rem; }
+.worksheet-tool h2 { margin: 0 0 .75rem; font-size: 1.15rem; font-weight: 600; }
+.worksheet-tool label:not(.worksheet-check, .worksheet-item-label) { display: block; margin: .85rem 0 .35rem; font-size: .85rem; font-weight: 600; }
+.worksheet-tool input[type="text"], .worksheet-tool textarea { display: block; width: 100%; min-width: 0; padding: .6rem .7rem; border: 1px solid #9fb1c8; border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
+.worksheet-tool textarea { resize: vertical; }
+.worksheet-tool #worksheet-xml { height: 9rem; white-space: pre; font: 13px/1.6 ui-monospace, Consolas, monospace; }
+.worksheet-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .85rem 0; }
+.worksheet-help, .worksheet-print-help { color: var(--mute); font-size: .8rem; }
+.worksheet-help { margin-top: .5rem; }
+.worksheet-status { margin-top: .75rem; color: var(--mute); font-size: .85rem; }
+.worksheet-status:empty { display: none; }
+.worksheet-error { color: var(--bad); margin-top: .75rem; font-size: .85rem; overflow-wrap: anywhere; white-space: pre-line; }
+.worksheet-warning { padding: .75rem 1.5rem; background: var(--tint); color: var(--ink); font-size: .85rem; }
+.worksheet-setting-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.worksheet-card select { width: 100%; }
+.worksheet-check { display: flex; align-items: center; gap: .5rem; margin-top: .85rem; font-size: .85rem; }
+.worksheet-tool input[type="checkbox"] { flex: none; width: 1.1rem; height: 1.1rem; accent-color: var(--navy); }
+.worksheet-section-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.worksheet-section-bar h2 { margin-bottom: 0; }
+.worksheet-section-bar button { padding: .35rem .7rem; font-size: .8rem; }
+.worksheet-item-list { list-style: none; margin-top: 1rem; padding: 0; max-height: 30rem; overflow: auto; }
+.worksheet-item-list li { padding: .75rem 0; border-top: 1px solid var(--line); }
+.worksheet-item-label { display: flex; align-items: flex-start; gap: .6rem; }
+.worksheet-item-label input { margin-top: .2rem; }
+.worksheet-item-label span { min-width: 0; overflow-wrap: anywhere; }
+.worksheet-item-label strong { display: block; font-size: .85rem; }
+.worksheet-item-label small { color: var(--mute); font-size: .75rem; }
+.worksheet-item-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.worksheet-item-actions button { padding: .25rem .7rem; font-size: .8rem; }
+.worksheet-review { margin-top: 1rem; padding: .85rem; border-radius: 14px; background: var(--tint); font-size: .8rem; overflow-wrap: anywhere; }
+.worksheet-review summary { cursor: pointer; font-weight: 600; }
+.worksheet-review ul { padding-left: 1rem; margin-top: .5rem; }
+.worksheet-review li + li { margin-top: .5rem; }
+.worksheet-preview { position: sticky; top: 1.25rem; overflow: hidden; }
+.worksheet-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1.25rem 1.5rem .75rem; }
+.worksheet-preview-bar h2 { margin-bottom: .15rem; }
+.worksheet-preview-bar p { font-size: .8rem; color: var(--mute); }
+.worksheet-print-help { padding: 0 1.5rem 1rem; }
+.worksheet-preview > .worksheet-error, .worksheet-loading { padding: 0 1.5rem .75rem; }
+.worksheet-preview iframe { display: block; width: 100%; height: 75vh; min-height: 34rem; border: 0; border-top: 1px solid var(--line); background: white; }
+.worksheet-empty p { color: var(--mute); margin-bottom: 1rem; }
+@media (max-width: 1000px) {
+  .worksheet-workspace { grid-template-columns: minmax(0, 1fr); }
+  .worksheet-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .worksheet-collection { grid-column: 1 / -1; }
+  .worksheet-preview { position: static; }
+}
+@media (max-width: 640px) {
+  .worksheet-tool { padding: 1rem; }
+  .worksheet-controls { grid-template-columns: minmax(0, 1fr); }
+  .worksheet-card { padding: 1.1rem; }
+  .worksheet-preview-bar { padding: 1.1rem; }
+  .worksheet-print-help { padding: 0 1.1rem 1rem; }
+  .worksheet-preview iframe { min-height: 30rem; }
+}
