@@ -15,6 +15,8 @@ import AssociateBuilder from '../components/builders/AssociateBuilder';
 import DrawingBuilder from '../components/builders/DrawingBuilder';
 import XMLCodeEditor from '../components/XMLCodeEditor';
 import AdBanner from '../components/AdBanner';
+import { FeedbackModal } from '../components/FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 
 const INITIAL_STATE: BuilderState = {
     common: {
@@ -114,6 +116,7 @@ const GeneratePage: React.FC = () => {
     const [state, setState, clearState] = usePersistedState<BuilderState>('qti_builder_state', INITIAL_STATE);
     const [errors, setErrors] = useState<string[]>([]);
     const [toastMsg, setToastMsg] = useState('');
+    const [fbOpen, setFbOpen] = useState(false);
     const toastTimerRef = useRef<number | undefined>(undefined);
 
     const showToast = (msg: string) => {
@@ -191,11 +194,13 @@ const GeneratePage: React.FC = () => {
         a.download = `${state.common.identifier || 'item'}.xml`;
         a.click();
         URL.revokeObjectURL(url);
+        if (shouldTriggerFeedback('qti_builder', 1, true)) setFbOpen(true);
     };
 
     const copyToClipboard = () => {
         void navigator.clipboard.writeText(xmlResult);
         showToast('XML copied to clipboard.');
+        if (shouldTriggerFeedback('qti_builder', 1, true)) setFbOpen(true);
     };
 
     const openInRendererUrl = useMemo(() => {
@@ -379,6 +384,7 @@ const GeneratePage: React.FC = () => {
             </div>
             <AdBanner slot="4444444444" format="horizontal" style={{ padding: '0 1rem' }} />
             <div className="builder-toast" role="status">{toastMsg}</div>
+            <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="qti-builder" onNotify={showToast} />
         </div>
     );
 };

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { applySafeA11yFixes, auditQtiAccessibility, type A11ySeverity } from '../utils/qtiAccessibility';
+import { FeedbackModal } from '../components/FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 import './AccessibilityCheckerPage.css';
 
 const SAMPLE_QTI = `<?xml version="1.0" encoding="UTF-8"?>
@@ -44,6 +46,7 @@ export default function AccessibilityCheckerPage() {
   const [xml, setXml] = useState(SAMPLE_QTI);
   const [filter, setFilter] = useState<'all' | A11ySeverity>('all');
   const [statusMsg, setStatusMsg] = useState('');
+  const [fbOpen, setFbOpen] = useState(false);
 
   const report = useMemo(() => auditQtiAccessibility(xml), [xml]);
 
@@ -60,6 +63,7 @@ export default function AccessibilityCheckerPage() {
     }
     setXml(fixedXml);
     setStatusMsg(`Applied ${changes.length} fix(es): ${changes.join('; ')}.`);
+    if (shouldTriggerFeedback('accessibility_checker', 1, true)) setFbOpen(true);
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -74,6 +78,7 @@ export default function AccessibilityCheckerPage() {
   async function handleCopy() {
     await navigator.clipboard.writeText(xml);
     setStatusMsg('Copied QTI XML to clipboard.');
+    if (shouldTriggerFeedback('accessibility_checker', 1, true)) setFbOpen(true);
   }
 
   return (
@@ -184,6 +189,7 @@ export default function AccessibilityCheckerPage() {
           </section>
         </div>
       </div>
+      <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="accessibility-checker" />
     </main>
   );
 }

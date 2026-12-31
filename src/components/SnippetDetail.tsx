@@ -1,15 +1,19 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSnippetRendererUrl, type QTISnippet } from '../data/qtiSnippets';
+import { FeedbackModal } from './FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 
 export default function SnippetDetail({ snippet }: { snippet: QTISnippet }) {
   const [message, setMessage] = useState('');
+  const [fbOpen, setFbOpen] = useState(false);
   const codeRef = useRef<HTMLPreElement>(null);
 
   async function copyXml() {
     try {
       await navigator.clipboard.writeText(snippet.xml);
       setMessage('XML copied to clipboard.');
+      if (shouldTriggerFeedback('snippet_library', 1, true)) setFbOpen(true);
     } catch {
       if (codeRef.current) {
         codeRef.current.focus();
@@ -29,6 +33,7 @@ export default function SnippetDetail({ snippet }: { snippet: QTISnippet }) {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMessage('XML download started.');
+    if (shouldTriggerFeedback('snippet_library', 1, true)) setFbOpen(true);
   }
 
   return (
@@ -71,6 +76,7 @@ export default function SnippetDetail({ snippet }: { snippet: QTISnippet }) {
       </div>
       <pre ref={codeRef} className="snippet-code" tabIndex={0} aria-label={`${snippet.title} XML`}><code>{snippet.xml}</code></pre>
       <p className="snippet-code-note">Includes response declarations and answer keys. Review these before sharing with candidates.</p>
+      <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="snippet-library" />
     </article>
   );
 }

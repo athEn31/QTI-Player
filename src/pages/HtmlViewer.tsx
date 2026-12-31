@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { HTML_SAMPLE, mountHtmlTTS, renderSafeHtml } from '../utils/htmlViewerEngine';
+import { FeedbackModal } from '../components/FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 import './HtmlViewer.css';
 
 export default function HtmlViewer() {
@@ -12,6 +14,7 @@ export default function HtmlViewer() {
   const [dragging, setDragging] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [fbOpen, setFbOpen] = useState(false);
 
   const panesRef = useRef<HTMLDivElement>(null);
   const previewBodyRef = useRef<HTMLDivElement>(null);
@@ -137,11 +140,23 @@ export default function HtmlViewer() {
               e.target.value = '';
             }}
           />
-          <button type="button" onClick={() => { setSource(HTML_SAMPLE); setRendered(HTML_SAMPLE); }}>
+          <button type="button" onClick={() => {
+            setSource(HTML_SAMPLE);
+            setRendered(HTML_SAMPLE);
+            if (shouldTriggerFeedback('html_viewer', 1, true)) setFbOpen(true);
+          }}>
             Load sample
           </button>
           <label className="x-sw">
-            <input type="checkbox" role="switch" checked={ttsOn} onChange={e => setTtsOn(e.target.checked)} /> TTS
+            <input
+              type="checkbox"
+              role="switch"
+              checked={ttsOn}
+              onChange={e => {
+                setTtsOn(e.target.checked);
+                if (e.target.checked && shouldTriggerFeedback('html_viewer', 1, true)) setFbOpen(true);
+              }}
+            /> TTS
           </label>
         </div>
       </header>
@@ -236,6 +251,7 @@ export default function HtmlViewer() {
       </footer>
 
       <div className="html-viewer-toast" role="status">{toastMsg}</div>
+      <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="html-viewer" onNotify={showToast} />
     </div>
   );
 }

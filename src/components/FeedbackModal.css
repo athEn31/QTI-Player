@@ -1,0 +1,163 @@
+.fb-shared-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(21 41 75 / 0.42);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 60;
+}
+
+.fb-shared-modal {
+  width: min(100%, 32rem);
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line, #cbd7e5);
+  border-radius: 24px;
+  padding: 1.65rem 1.85rem;
+  box-shadow: 0 20px 50px rgb(21 41 75 / 0.25);
+  display: grid;
+  gap: 1rem;
+  font-family: Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink, #15294b);
+}
+
+.fb-shared-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.fb-shared-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink, #15294b);
+}
+
+.fb-shared-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--mute, #52637c);
+}
+
+.fb-shared-close {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 99px;
+  border: 1px solid var(--line, #cbd7e5);
+  background: var(--card, #ffffff);
+  color: var(--ink, #15294b);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fb-shared-close:hover {
+  background: var(--tint, #e3ecf8);
+}
+
+.fb-shared-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fb-shared-cats button {
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 0.35rem 0.9rem;
+  min-height: 2rem;
+  border-radius: 99px;
+  border: 1px solid var(--line, #cbd7e5);
+  background: var(--card, #ffffff);
+  color: var(--ink, #15294b);
+  cursor: pointer;
+}
+
+.fb-shared-cats button:hover {
+  background: var(--tint, #e3ecf8);
+}
+
+.fb-shared-cats button.is-active {
+  background: var(--navy, #15294b);
+  border-color: var(--navy, #15294b);
+  color: #fff;
+  font-weight: 600;
+}
+
+.fb-shared-modal textarea {
+  width: 100%;
+  min-height: 6.5rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #9fb1c8;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink, #15294b);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.fb-shared-modal textarea:focus-visible {
+  outline: 2px solid var(--navy, #15294b);
+  outline-offset: 1px;
+}
+
+.fb-shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.fb-shared-actions button {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.5rem 1.05rem;
+  border-radius: 99px;
+  border: 1px solid var(--line, #cbd7e5);
+  background: var(--card, #ffffff);
+  color: var(--ink, #15294b);
+  cursor: pointer;
+}
+
+.fb-shared-actions button:hover:not(:disabled) {
+  background: var(--tint, #e3ecf8);
+}
+
+.fb-shared-actions button.fb-shared-primary {
+  background: var(--navy, #15294b);
+  border-color: var(--navy, #15294b);
+  color: #fff;
+}
+
+.fb-shared-actions button.fb-shared-primary:hover:not(:disabled) {
+  background: var(--navy2, #24427a);
+  border-color: var(--navy2, #24427a);
+}
+
+.fb-shared-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fb-shared-toast {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 65;
+  background: var(--navy, #15294b);
+  color: #fff;
+  padding: 0.65rem 1.1rem;
+  border-radius: 99px;
+  font-family: Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgb(21 41 75 / 0.25);
+}

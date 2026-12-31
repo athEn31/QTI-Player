@@ -33,6 +33,8 @@ import { download, exportGraph } from '../utils/graphExport';
 import { getUserRequestCount, isSupabaseConfigured, supabase } from '../utils/supabase';
 import { DailyLimitError, GENERIC_AI_ERROR, requestAiGraphFix } from '../utils/aiFix';
 import { AiAuthModal, AiPricingModal, FREE_DAILY_LIMIT } from '../components/AiModals';
+import { FeedbackModal } from '../components/FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 import { CustomSelect } from '../components/CustomSelect';
 import { ToolIcon } from '../components/ToolIcon';
 import './WorksheetExportPage.css';
@@ -116,6 +118,7 @@ export default function GraphStudioPage() {
   const [pointAnimation, setPointAnimation] = useState<{ id: string; from: number; to: number }>();
   const [traceId, setTraceId] = useState('');
   const [trace, setTrace] = useState<Point2[]>([]);
+  const [fbOpen, setFbOpen] = useState(false);
   const [replay, setReplay] = useState<{ frames: Project[]; step: number }>();
   const [format, setFormat] = useState('PNG');
   const [width, setWidth] = useState(1600);
@@ -2625,9 +2628,13 @@ export default function GraphStudioPage() {
                     objects.some((o) => o.visible && errors.has(o.id))
                   }
                   onClick={() =>
-                    exportGraph(svg.current!, format, exportWidth(width), white).catch(() =>
-                      setMessage('Export failed. Try a smaller image.'),
-                    )
+                    exportGraph(svg.current!, format, exportWidth(width), white)
+                      .then(() => {
+                        if (shouldTriggerFeedback('graph_studio', 1, true)) setFbOpen(true);
+                      })
+                      .catch(() =>
+                        setMessage('Export failed. Try a smaller image.'),
+                      )
                   }
                 >
                   Export {format}
@@ -2644,6 +2651,7 @@ export default function GraphStudioPage() {
       </div>
       <AiAuthModal open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => setAiOpen(true)} />
       <AiPricingModal open={pricingOpen} onClose={() => setPricingOpen(false)} dailyUsed={dailyUsed} />
+      <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="graph-studio" />
     </main>
   );
 }

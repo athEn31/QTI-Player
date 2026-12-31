@@ -1,13 +1,20 @@
 import { useRef, useState } from 'react';
+import { FeedbackModal } from './FeedbackModal';
+import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 
 export default function WorksheetPreview({ html, count }: { html: string; count: number }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [imageErrors, setImageErrors] = useState(0);
   const [error, setError] = useState('');
+  const [fbOpen, setFbOpen] = useState(false);
 
   function print() {
-    try { frame.current?.contentWindow?.focus(); frame.current?.contentWindow?.print(); }
+    try {
+      frame.current?.contentWindow?.focus();
+      frame.current?.contentWindow?.print();
+      if (shouldTriggerFeedback('worksheet_export', 1, true)) setFbOpen(true);
+    }
     catch { setError('Printing is unavailable in this browser. Open this tool in a desktop browser and try again.'); }
   }
 
@@ -27,6 +34,7 @@ export default function WorksheetPreview({ html, count }: { html: string; count:
         setImageErrors([...doc.images].filter(image => !image.naturalWidth).length);
         setReady(true);
       }} />
+      <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="worksheet-export" />
     </section>
   );
 }

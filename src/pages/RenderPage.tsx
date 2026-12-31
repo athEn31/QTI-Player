@@ -495,7 +495,6 @@ export default function RenderPage() {
                 <h2 id="fbTitle">Any issue you faced?</h2>
                 <p className="fb-sub">Tell us to improve</p>
               </div>
-              <button type="button" className="fb-close" aria-label="Close feedback" onClick={() => setFbOpen(false)}>×</button>
             </div>
             <div className="fb-cats" role="group" aria-label="Feedback type">
               <button type="button" className={fbCategory === 'improvement' ? 'is-active' : ''} onClick={() => setFbCategory('improvement')}>
