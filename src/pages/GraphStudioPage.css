@@ -165,21 +165,22 @@
   align-items: flex-end;
   gap: 0.45rem;
 }
-.graph-style.graph-slider-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+.graph-tool .graph-slider-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 3.2rem)) max-content;
+  align-items: end;
   gap: 0.45rem;
 }
-.graph-style.graph-slider-form label {
-  display: flex;
-  flex-direction: column;
+.graph-tool .graph-editor .graph-slider-form > label {
+  display: block;
+  min-width: 0;
   margin: 0;
   font-size: 0.78rem;
   color: var(--mute);
 }
-.graph-style.graph-slider-form input {
-  width: 3.2rem;
+.graph-tool .graph-editor .graph-slider-form input {
+  box-sizing: border-box;
+  width: 100%;
   padding: 0.25rem 0.35rem;
   text-align: center;
   border-radius: 8px;
