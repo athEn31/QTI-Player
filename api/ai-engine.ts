@@ -66,6 +66,8 @@ const GEMINI_MODELS_DEFAULT = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gem
 const OPENROUTER_MODELS_DEFAULT = [
   'google/gemma-4-26b-a4b-it:free',
   'google/gemma-4-31b-it:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'mistralai/mistral-small-3.1-24b-instruct:free',
   'nvidia/nemotron-3.5-lightning:free',
   'openrouter/free',
 ];
@@ -198,14 +200,18 @@ export async function runWithAiEngine<T>(opts: {
   });
 
   let lastError = 'All configured AI providers and keys failed.';
+  const deadline = Date.now() + 8500;
 
   for (const slot of orderedSlots) {
+    if (Date.now() >= deadline) break;
     const models = getModelsForProvider(slot.provider);
     slot.inFlight += 1;
     try {
       for (const model of models) {
+        const remaining = deadline - Date.now();
+        if (remaining < 1500) break;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 16000);
+        const timer = setTimeout(() => controller.abort(), Math.min(6000, remaining));
         try {
           const res =
             slot.provider === 'gemini'
@@ -221,11 +227,15 @@ export async function runWithAiEngine<T>(opts: {
 
           if (!res.ok) {
             lastError = `${slot.provider} (${model}) ${res.status}: ${res.body.slice(0, 160)}`;
-            // Auth/key/quota errors should immediately divert to the next key
-            if ([401, 402, 403, 429].includes(res.status) || /quota|rate.?limit|key/i.test(res.body)) {
+            // Key/auth/credit errors should immediately divert to the next key
+            const isKeyError =
+              [401, 402, 403].includes(res.status) ||
+              /invalid.?api.?key|insufficient.?credits|key.?expired|unauthorized/i.test(res.body);
+            if (isKeyError) {
               markKeyFailure(slot, res.status, res.body);
               break;
             }
+            // Upstream 429 / model rate-limit: try the next model on this key before moving on
             continue;
           }
 
