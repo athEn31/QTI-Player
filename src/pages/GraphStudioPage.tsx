@@ -42,21 +42,33 @@ import { CustomSelect } from '../components/CustomSelect';
 import { ToolIcon } from '../components/ToolIcon';
 import { TOOL_CATEGORIES_3D, TOOLS_3D, type Tool3D } from '../utils/tools3d';
 import { MathKeyboard, type GraphPreset } from '../components/MathKeyboard';
+import { DynamicsPanel } from '../components/DynamicsPanel';
+import { DynamicsViewport } from '../components/DynamicsViewport';
+import { useDynamicalSystems } from '../hooks/useDynamicalSystems';
 import {
+  Activity,
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Blend,
   Copy,
   Download,
   Eye,
   FunctionSquare,
+  GitBranch,
+  Grid,
   Keyboard,
+  LogOut,
   Maximize2,
   Minus,
+  Orbit,
   Palette,
   SlidersHorizontal,
+  Sparkles,
   Tag,
+  Target,
   Trash2,
+  Wind,
 } from 'lucide-react';
 import './WorksheetExportPage.css';
 import './GraphStudioPage.css';
@@ -151,6 +163,8 @@ export default function GraphStudioPage() {
   const [webglReady, setWebglReady] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [dynamicsOpen, setDynamicsOpen] = useState(false);
+  const dyn = useDynamicalSystems(dynamicsOpen);
   const [dirtySliders, setDirtySliders] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -168,99 +182,44 @@ export default function GraphStudioPage() {
       void el.requestFullscreen?.().catch(() => {});
     }
   }
-  const [mathKbOpen, setMathKbOpen] = useState(false);
-  const [mathKbTargetLabel, setMathKbTargetLabel] = useState('');
-  const activeMathTargetRef = useRef<{
-    el: HTMLInputElement | null;
-    getValue: () => string;
-    setValue: (next: string) => void;
+  const keyboardScope = dynamicsOpen ? JSON.stringify(['dynamics', dyn.presetId, dyn.kind]) : JSON.stringify([mode, obj?.id]);
+  const [keyboardTarget, setKeyboardTarget] = useState<{
+    scope: string;
+    input: HTMLInputElement;
+    label: string;
+    initialValue: string;
+    selection: [number, number];
   } | null>(null);
+  if (keyboardTarget && keyboardTarget.scope !== keyboardScope) setKeyboardTarget(null);
 
-  function bindMathTarget(
-    el: HTMLInputElement | null,
-    label: string,
-    getValue: () => string,
-    setValue: (next: string) => void,
-  ) {
-    activeMathTargetRef.current = { el, getValue, setValue };
-    setMathKbTargetLabel(label);
-  }
-
-  function openMathKeyboardFor(
-    inputId: string,
-    label: string,
-    getValue: () => string,
-    setValue: (next: string) => void,
-  ) {
-    const el = document.getElementById(inputId) as HTMLInputElement | null;
-    bindMathTarget(el, label, getValue, setValue);
-    setMathKbOpen(true);
-    requestAnimationFrame(() => el?.focus());
-  }
-
-  function insertIntoMathTarget(text: string, cursorOffset = 0) {
-    const target = activeMathTargetRef.current;
-    if (!target) return;
-    const el = target.el;
-    const current = target.getValue();
-    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : current.length;
-    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
-    const next = current.slice(0, start) + text + current.slice(end);
-    target.setValue(next);
-    const nextPos = Math.max(0, start + text.length + cursorOffset);
-    requestAnimationFrame(() => {
-      if (el) {
-        el.focus();
-        el.setSelectionRange(nextPos, nextPos);
-      }
+  function openMathKeyboardFor(inputId: string, label: string) {
+    const input = document.getElementById(inputId);
+    if (!(input instanceof HTMLInputElement)) return;
+    const end = input.value.length;
+    const focused = document.activeElement === input;
+    setKeyboardTarget({
+      scope: keyboardScope, input, label, initialValue: input.value,
+      selection: focused ? [input.selectionStart ?? end, input.selectionEnd ?? end] : [end, end],
     });
   }
 
-  function backspaceMathTarget() {
-    const target = activeMathTargetRef.current;
-    if (!target) return;
-    const el = target.el;
-    const current = target.getValue();
-    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : current.length;
-    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
-    let next = current;
-    let nextPos = start;
-    if (start !== end) {
-      next = current.slice(0, start) + current.slice(end);
-      nextPos = start;
-    } else if (start > 0) {
-      next = current.slice(0, start - 1) + current.slice(start);
-      nextPos = start - 1;
+  function closeMathKeyboard() {
+    keyboardTarget?.input.focus({ preventScroll: true });
+    setKeyboardTarget(null);
+  }
+
+  function applyMathDraft(draft: string) {
+    if (!keyboardTarget) return;
+    const { input } = keyboardTarget;
+    if (input.isConnected && keyboardTarget.scope === keyboardScope) {
+      const value = draft.replace(/\r?\n/g, ' ');
+      if (dynamicsOpen) {
+        const index = dyn.varNames.findIndex((name) => input.id === 'dyn-eq-' + name);
+        if (index >= 0) dyn.setEquation(index, value);
+      } else if (input.id === 'graph-formula') edit({ formula: value });
+      else if (input.id === 'graph-domain') edit({ domain: value });
     }
-    target.setValue(next);
-    requestAnimationFrame(() => {
-      if (el) {
-        el.focus();
-        el.setSelectionRange(nextPos, nextPos);
-      }
-    });
-  }
-
-  function moveMathCursor(delta: number) {
-    const target = activeMathTargetRef.current;
-    if (!target?.el) return;
-    const el = target.el;
-    const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
-    const nextPos = Math.max(0, Math.min(el.value.length, pos + delta));
-    el.focus();
-    el.setSelectionRange(nextPos, nextPos);
-  }
-
-  function clearMathTarget() {
-    const target = activeMathTargetRef.current;
-    if (!target) return;
-    target.setValue('');
-    requestAnimationFrame(() => {
-      if (target.el) {
-        target.el.focus();
-        target.el.setSelectionRange(0, 0);
-      }
-    });
+    closeMathKeyboard();
   }
 
   function handleLoadPreset(preset: GraphPreset) {
@@ -1183,24 +1142,26 @@ export default function GraphStudioPage() {
                 Today: {dailyUsed}/{FREE_DAILY_LIMIT} (Total: {requestCount})
               </span>
               <div className="graph-ai-actions">
-                <button type="button" className="graph-ai-link" onClick={() => setPricingOpen(true)}>
+                <button type="button" className="worksheet-primary" onClick={() => setPricingOpen(true)}>
                   Upgrade
                 </button>
                 <button
                   type="button"
-                  className="graph-ai-link"
+                  className="graph-ai-signout"
+                  aria-label="Sign out"
+                  title="Sign out"
                   onClick={() => {
                     supabase?.auth.signOut();
                     setAiOpen(false);
                   }}
                 >
-                  Sign out
+                  <LogOut size={17} aria-hidden="true" />
                 </button>
               </div>
             </div>
             <div className="graph-ai-row">
               <textarea
-                rows={2}
+                rows={1}
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder="Describe what to add or change (e.g. 'Plot y = x^2 - 4 in blue and add a tangent at x = 2')..."
@@ -1236,7 +1197,7 @@ export default function GraphStudioPage() {
           )}
           <section ref={editorRef} className={`worksheet-card graph-editor${mobileObjectsOpen ? ' is-mobile-open' : ''}`}>
             <div className="graph-editor-head">
-              <h2>Objects</h2>
+              <h2>{dynamicsOpen ? 'Dynamical Systems' : 'Objects'}</h2>
               <button
                 type="button"
                 className="graph-mobile-close"
@@ -1246,6 +1207,65 @@ export default function GraphStudioPage() {
                 &times;
               </button>
             </div>
+            {dynamicsOpen ? (
+              <DynamicsPanel
+                presetId={dyn.presetId}
+                onSelectPreset={dyn.selectPreset}
+                kind={dyn.kind}
+                onKindChange={dyn.setKind}
+                varNames={dyn.varNames}
+                equations={dyn.equations}
+                onEquationChange={dyn.setEquation}
+                initial={dyn.initial}
+                onInitialChange={dyn.setInitialVal}
+                extraInitials={dyn.extraInitials}
+                onAddExtraInitial={dyn.addExtraInitial}
+                onRemoveExtraInitial={dyn.removeExtraInitial}
+                perturbation={dyn.perturbation}
+                onPerturbationChange={dyn.setPerturbation}
+                params={dyn.params}
+                onParamChange={dyn.setParamVal}
+                solver={dyn.solver}
+                onSolverChange={dyn.setSolver}
+                t0={dyn.t0}
+                tEnd={dyn.tEnd}
+                dt={dyn.dt}
+                tol={dyn.tol}
+                onTimeConfigChange={dyn.setTimeConfig}
+                iterations={dyn.iterations}
+                transient={dyn.transient}
+                onMapConfigChange={dyn.setMapConfig}
+                projection={dyn.projection}
+                onProjectionChange={dyn.setProjection}
+                warning={dyn.odeMain?.warning}
+                sweepParamIdx={dyn.sweepParamIdx}
+                onSweepParamIdxChange={dyn.setSweepParamIdx}
+                pMin={dyn.pMin}
+                pMax={dyn.pMax}
+                onSweepRangeChange={dyn.setSweepRange}
+                onRunBifurcation={dyn.runBifurcation}
+                onRunLyapunov={dyn.runLyapunov}
+                onRunPoincare={dyn.runPoincare}
+                onRunEquilibria={dyn.runEquilibria}
+                poincareVar={dyn.poincareVar}
+                poincareVal={dyn.poincareVal}
+                poincareDir={dyn.poincareDir}
+                onPoincareDirChange={dyn.setPoincareDir}
+                onPoincareConfigChange={dyn.setPoincareConfig}
+                equilibria={dyn.equilibria}
+                showVectorField={dyn.showVectorField}
+                onToggleVectorField={dyn.toggleVectorField}
+                onRunManifolds={dyn.runManifolds}
+                onRunBasin={dyn.runBasin}
+                onRunDimensions={dyn.runDimensions}
+                onAddVariable={dyn.addVariable}
+                onRemoveVariable={dyn.removeLastVariable}
+                onAddParameter={dyn.addParameter}
+                onRemoveParameter={dyn.removeParameter}
+                onOpenMathKeyboard={openMathKeyboardFor}
+              />
+            ) : (
+              <>
             <div className="graph-list">
               {objects.map((o) => (
                 <div key={o.id} className="graph-row graph-object" data-selected={obj === o || selection.includes(o.id)}>
@@ -1495,19 +1515,11 @@ export default function GraphStudioPage() {
                           spellCheck={false}
                           maxLength={obj.kind === 'Data' ? 2000 : 1000}
                           value={obj.formula}
-                          onFocus={(e) =>
-                            bindMathTarget(
-                              e.currentTarget,
-                              `${obj.name || obj.kind} · Formula`,
-                              () => obj.formula,
-                              (next) => edit({ formula: next }),
-                            )
-                          }
                           onChange={(e) => edit({ formula: e.target.value })}
                         />
                         <button
                           type="button"
-                          className={`graph-kb-trigger${mathKbOpen && activeMathTargetRef.current?.el?.id === 'graph-formula' ? ' is-active' : ''}`}
+                          className={`graph-kb-trigger${keyboardTarget?.input.id === 'graph-formula' ? ' is-active' : ''}`}
                           aria-label="Open math keyboard for formula"
                           title="Math keyboard"
                           onMouseDown={(e) => e.preventDefault()}
@@ -1515,8 +1527,6 @@ export default function GraphStudioPage() {
                             openMathKeyboardFor(
                               'graph-formula',
                               `${obj.name || obj.kind} · Formula`,
-                              () => obj.formula,
-                              (next) => edit({ formula: next }),
                             )
                           }
                         >
@@ -1780,19 +1790,11 @@ export default function GraphStudioPage() {
                                         : '0, 2*pi'
                                 }
                                 value={obj.domain}
-                                onFocus={(e) =>
-                                  bindMathTarget(
-                                    e.currentTarget,
-                                    `${obj.name || obj.kind} · Bounds`,
-                                    () => obj.domain,
-                                    (next) => edit({ domain: next }),
-                                  )
-                                }
                                 onChange={(e) => edit({ domain: e.target.value })}
                               />
                               <button
                                 type="button"
-                                className={`graph-kb-trigger${mathKbOpen && activeMathTargetRef.current?.el?.id === 'graph-domain' ? ' is-active' : ''}`}
+                                className={`graph-kb-trigger${keyboardTarget?.input.id === 'graph-domain' ? ' is-active' : ''}`}
                                 aria-label="Open math keyboard for bounds"
                                 title="Math keyboard"
                                 onMouseDown={(e) => e.preventDefault()}
@@ -1800,8 +1802,6 @@ export default function GraphStudioPage() {
                                   openMathKeyboardFor(
                                     'graph-domain',
                                     `${obj.name || obj.kind} · Bounds`,
-                                    () => obj.domain,
-                                    (next) => edit({ domain: next }),
                                   )
                                 }
                               >
@@ -2053,6 +2053,8 @@ export default function GraphStudioPage() {
                 </details>
               </div>
             ))}
+              </>
+            )}
           </section>
           <section ref={graphPane} className="worksheet-card graph-preview">
             <div className="graph-row graph-bar">
@@ -2068,15 +2070,20 @@ export default function GraphStudioPage() {
                 <span />
                 <span />
               </button>
-              <div className={`graph-mode-toggle${mode === '3D' ? ' is-3d' : ''}`} role="tablist" aria-label="Graph dimension">
+              <div
+                className={`graph-mode-toggle${dynamicsOpen ? ' is-dynamics' : mode === '3D' ? ' is-3d' : ''}`}
+                role="tablist"
+                aria-label="Graph mode"
+              >
                 {(['2D', '3D'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     role="tab"
-                    aria-selected={mode === m}
-                    className={mode === m ? 'is-active' : ''}
+                    aria-selected={!dynamicsOpen && mode === m}
+                    className={!dynamicsOpen && mode === m ? 'is-active' : ''}
                     onClick={() => {
+                      setDynamicsOpen(false);
                       activateTool(null);
                       setTool3D(null);
                       commit({ ...project, mode: m });
@@ -2087,6 +2094,21 @@ export default function GraphStudioPage() {
                     {m}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dynamicsOpen}
+                  className={dynamicsOpen ? 'is-active' : ''}
+                  title="Dynamical Systems"
+                  aria-label="Dynamical Systems"
+                  onClick={() => {
+                    activateTool(null);
+                    setTool3D(null);
+                    setDynamicsOpen(true);
+                  }}
+                >
+                  <Orbit size={16} aria-hidden="true" />
+                </button>
               </div>
               <span />
               <div className="graph-tools-wrap" ref={toolsRef}>
@@ -2094,15 +2116,25 @@ export default function GraphStudioPage() {
                   type="button"
                   className="graph-gear"
                   title={
-                    mode === '3D'
-                      ? tool3D
-                        ? `Tools: ${tool3D.tool.name}`
-                        : '3D tools'
-                      : activeToolLabel
-                        ? `Tools: ${activeToolLabel}`
-                        : 'Geometry tools'
+                    dynamicsOpen
+                      ? 'Dynamical Systems tools'
+                      : mode === '3D'
+                        ? tool3D
+                          ? `Tools: ${tool3D.tool.name}`
+                          : '3D tools'
+                        : activeToolLabel
+                          ? `Tools: ${activeToolLabel}`
+                          : 'Geometry tools'
                   }
-                  aria-label={mode === '3D' ? '3D tools' : activeToolLabel ? `Tools: ${activeToolLabel}` : 'Geometry tools'}
+                  aria-label={
+                    dynamicsOpen
+                      ? 'Dynamical Systems tools'
+                      : mode === '3D'
+                        ? '3D tools'
+                        : activeToolLabel
+                          ? `Tools: ${activeToolLabel}`
+                          : 'Geometry tools'
+                  }
                   aria-expanded={toolsOpen}
                   aria-pressed={mode === '3D' ? tool3D !== null : activeToolLabel !== null}
                   onClick={() => {
@@ -2117,7 +2149,95 @@ export default function GraphStudioPage() {
                     <rect x="14" y="14" width="7" height="7" rx="1.5" />
                   </svg>
                 </button>
-                {toolsOpen && mode === '3D' && (
+                {toolsOpen && dynamicsOpen && (
+                  <div className="graph-tools-card" role="menu" aria-label="Dynamical Systems tools">
+                    <div className="graph-tools-search">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                      <input
+                        type="search"
+                        value={toolSearch}
+                        onChange={(e) => setToolSearch(e.target.value)}
+                        placeholder="Search dynamical tools..."
+                        aria-label="Search dynamical tools"
+                        autoFocus
+                      />
+                    </div>
+                    {(() => {
+                      const q = toolSearch.trim().toLowerCase();
+                      const dynTools = [
+                        {
+                          category: 'Views',
+                          items: [
+                            { name: 'Phase Space', active: dyn.subView === 'phase', icon: <Sparkles size={15} />, onClick: () => dyn.setSubView('phase') },
+                            { name: 'Time Series', active: dyn.subView === 'timeseries', icon: <Activity size={15} />, onClick: () => dyn.setSubView('timeseries') },
+                            ...(dyn.kind === 'map'
+                              ? [{ name: 'Cobweb / Map', active: dyn.subView === 'cobweb', icon: <ArrowLeftRight size={15} />, onClick: () => dyn.setSubView('cobweb') }]
+                              : []),
+                            { name: 'Bifurcation', active: dyn.subView === 'bifurcation', icon: <GitBranch size={15} />, onClick: () => dyn.runBifurcation() },
+                            ...(dyn.kind === 'ode'
+                              ? [
+                                  { name: 'Basin', active: dyn.subView === 'basin', icon: <Grid size={15} />, onClick: () => dyn.runBasin() },
+                                  { name: 'Recurrence', active: dyn.subView === 'recurrence', icon: <Grid size={15} />, onClick: () => dyn.runRecurrence() },
+                                ]
+                              : []),
+                            { name: 'Diagnostics', active: dyn.subView === 'diagnostics', icon: <Target size={15} />, onClick: () => dyn.setSubView('diagnostics') },
+                          ],
+                        },
+                        ...(dyn.kind === 'ode'
+                          ? [
+                              {
+                                category: 'Analyzers & Overlays',
+                                items: [
+                                  { name: 'Vector Field', active: dyn.showVectorField, icon: <Wind size={15} />, onClick: () => dyn.toggleVectorField() },
+                                  { name: 'Manifolds', active: dyn.manifolds.length > 0, icon: <GitBranch size={15} />, onClick: () => dyn.runManifolds() },
+                                  { name: 'Lyapunov', active: Boolean(dyn.lyapunov), icon: <Activity size={15} />, onClick: () => dyn.runLyapunov() },
+                                  { name: 'Equilibria', active: dyn.equilibria.length > 0, icon: <Target size={15} />, onClick: () => dyn.runEquilibria() },
+                                  { name: 'Dim & FFT', active: Boolean(dyn.dimensions), icon: <Sparkles size={15} />, onClick: () => dyn.runDimensions() },
+                                ],
+                              },
+                            ]
+                          : []),
+                      ]
+                        .map((g) => ({
+                          ...g,
+                          items: g.items.filter(
+                            (it) => !q || it.name.toLowerCase().includes(q) || g.category.toLowerCase().includes(q),
+                          ),
+                        }))
+                        .filter((g) => g.items.length > 0);
+
+                      if (!dynTools.length) {
+                        return <p className="graph-tools-empty">No matching tools found.</p>;
+                      }
+                      return dynTools.map(({ category, items }) => (
+                        <div key={category} className="graph-tools-group">
+                          <div className="graph-tools-cat">{category}</div>
+                          <div className="graph-tools-grid">
+                            {items.map((item) => (
+                              <button
+                                key={item.name}
+                                type="button"
+                                role="menuitem"
+                                className={`graph-tool-tile${item.active ? ' is-active' : ''}`}
+                                onClick={() => {
+                                  item.onClick();
+                                  setToolsOpen(false);
+                                }}
+                              >
+                                <span className="graph-tool-icon">{item.icon}</span>
+                                <span className="graph-tool-label">{item.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+                {toolsOpen && !dynamicsOpen && mode === '3D' && (
                   <div className="graph-tools-card" role="menu" aria-label="3D tools">
                     <div className="graph-tools-search">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -2180,7 +2300,7 @@ export default function GraphStudioPage() {
                     })()}
                   </div>
                 )}
-                {toolsOpen && mode === '2D' && (
+                {toolsOpen && !dynamicsOpen && mode === '2D' && (
                     <div className="graph-tools-card" role="menu" aria-label="Geometry tools">
                       <div className="graph-tools-search">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -2546,8 +2666,34 @@ export default function GraphStudioPage() {
             )}
             {mode === '2D' && freePointMode && <small className="graph-intersect-hint">Click the graph to place points. Press Esc to finish.</small>}
             {replay && <small className="graph-intersect-hint" aria-live="polite">History step {replay.step + 1} of {replay.frames.length}</small>}
-            <div className="graph-stage" style={{ background: v.background }}>
-              {mode === '3D' && !replay && (
+            <div className="graph-stage" style={{ background: dynamicsOpen ? '#0c1629' : v.background }}>
+              {dynamicsOpen && (
+                <DynamicsViewport
+                  kind={dyn.kind}
+                  varNames={dyn.varNames}
+                  projection={dyn.projection}
+                  viewSettings={v}
+                  odeMain={dyn.odeMain}
+                  odeExtras={dyn.odeExtras}
+                  odePerturbed={dyn.odePerturbed}
+                  divergence={dyn.divergence}
+                  mapResult={dyn.mapResult}
+                  bifurcation={dyn.bifurcation}
+                  lyapunov={dyn.lyapunov}
+                  poincare={dyn.poincare}
+                  equilibria={dyn.equilibria}
+                  vectorField={dyn.vectorField}
+                  manifolds={dyn.manifolds}
+                  basin={dyn.basin}
+                  dimensions={dyn.dimensions}
+                  recurrence={dyn.recurrence}
+                  poincareSection={{ varIdx: dyn.poincareVar, value: dyn.poincareVal }}
+                  subView={dyn.subView}
+                  computing={dyn.computing}
+                  error={dyn.error}
+                />
+              )}
+              {!dynamicsOpen && mode === '3D' && !replay && (
                 <canvas
                   ref={glCanvas}
                   className="graph-gl-canvas"
@@ -2559,6 +2705,7 @@ export default function GraphStudioPage() {
               <svg
                 ref={svg}
                 aria-label={mode + ' graph'}
+                style={dynamicsOpen ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}
                 viewBox={[0, 0, replayScene?.frame.W ?? frame.W, replayScene?.frame.H ?? frame.H].join(' ')}
               fontFamily="Arial, sans-serif"
               fontSize="18"
@@ -3088,7 +3235,8 @@ export default function GraphStudioPage() {
               )}
             </svg>
             </div>
-            <div className="graph-zoom-float" role="group" aria-label="Zoom controls">
+            {!dynamicsOpen && (
+              <div className="graph-zoom-float" role="group" aria-label="Zoom controls">
               <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(0.8)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19" />
@@ -3114,6 +3262,7 @@ export default function GraphStudioPage() {
                 </svg>
               </button>
             </div>
+            )}
             <div
               className="graph-options worksheet-card"
               id="graph-options"
@@ -3218,10 +3367,21 @@ export default function GraphStudioPage() {
                 <button
                   className="worksheet-primary graph-export-btn"
                   disabled={
-                    (!v.axes && !v.grid && !objects.some((o) => o.visible)) ||
-                    objects.some((o) => o.visible && errors.has(o.id))
+                    !dynamicsOpen &&
+                    ((!v.axes && !v.grid && !objects.some((o) => o.visible)) ||
+                      objects.some((o) => o.visible && errors.has(o.id)))
                   }
                   onClick={() => {
+                    if (dynamicsOpen) {
+                      const c = document.querySelector<HTMLCanvasElement>('.dyn-canvas');
+                      if (!c) return;
+                      const a = document.createElement('a');
+                      a.href = c.toDataURL('image/png');
+                      a.download = `dynamical-${dyn.subView}.png`;
+                      a.click();
+                      if (shouldTriggerFeedback('graph_studio', 1, true)) setFbOpen(true);
+                      return;
+                    }
                     if (mode === '3D' && webglReady) {
                       flushSync(() => setExporting(true));
                     }
@@ -3251,17 +3411,19 @@ export default function GraphStudioPage() {
       <AiAuthModal open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => setAiOpen(true)} />
       <AiPricingModal open={pricingOpen} onClose={() => setPricingOpen(false)} dailyUsed={dailyUsed} />
       <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="graph-studio" />
-      <MathKeyboard
-        isOpen={mathKbOpen}
-        mode={mode}
-        targetLabel={mathKbTargetLabel}
-        onClose={() => setMathKbOpen(false)}
-        onInsert={insertIntoMathTarget}
-        onBackspace={backspaceMathTarget}
-        onMoveCursor={moveMathCursor}
-        onClear={clearMathTarget}
-        onLoadPreset={handleLoadPreset}
-      />
+      {keyboardTarget && (
+        <MathKeyboard
+          key={keyboardTarget.input.id}
+          mode={mode}
+          targetLabel={keyboardTarget.label}
+          initialValue={keyboardTarget.initialValue}
+          selection={keyboardTarget.selection}
+          maxLength={keyboardTarget.input.maxLength}
+          onConfirm={applyMathDraft}
+          onClose={closeMathKeyboard}
+          onLoadPreset={(preset) => { setKeyboardTarget(null); handleLoadPreset(preset); }}
+        />
+      )}
     </main>
   );
 }

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { Bug, Eraser, FolderOpen, LogOut } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { usePageMeta } from '../hooks/usePageMeta'
-import { mountQTIRenderer } from '../utils/qtiRendererEngine'
+import { CustomSelect } from '../components/CustomSelect'
+import { mountQTIRenderer, QTI_SAMPLES } from '../utils/qtiRendererEngine'
 import { DailyLimitError, requestAiQtiFix } from '../utils/aiFix'
 import { getUserRequestCount, isSupabaseConfigured, supabase } from '../utils/supabase'
 import './RenderPage.css'
+
+const sampleOptions = Object.keys(QTI_SAMPLES).map(name => ({ value: name, label: name }))
 
 const FREE_DAILY_LIMIT = 10
 const RENDER_COUNT_KEY = 'qti_session_render_count'
@@ -69,6 +73,7 @@ function readSharedXml(): string {
 }
 
 export default function RenderPage() {
+  const rendererRef = useRef<ReturnType<typeof mountQTIRenderer> | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [fbOpen, setFbOpen] = useState(false)
   const [fbCategory, setFbCategory] = useState<FeedbackCategory>('improvement')
@@ -130,7 +135,7 @@ export default function RenderPage() {
   useEffect(() => {
     const el = rootRef.current
     if (!el) return
-    return mountQTIRenderer(el, {
+    const renderer = mountQTIRenderer(el, {
       initialXml: readSharedXml(),
       onRender: () => {
         try {
@@ -142,6 +147,11 @@ export default function RenderPage() {
         } catch { /* ignore storage errors */ }
       },
     })
+    rendererRef.current = renderer
+    return () => {
+      rendererRef.current = null
+      renderer.dispose()
+    }
   }, [])
 
   const showToast = (msg: string) => {
@@ -356,16 +366,28 @@ export default function RenderPage() {
               </svg>
               AI Fix
             </button>
-            <button id="bClear" disabled={aiFixing}>Clear</button>
-            <button id="bOpen" disabled={aiFixing}>Open file</button>
+            <button type="button" id="bClear" className="xml-toolbar-icon" title="Clear" aria-label="Clear" disabled={aiFixing}>
+              <Eraser size={18} aria-hidden="true" />
+            </button>
+            <button type="button" id="bOpen" className="xml-toolbar-icon" title="Open file" aria-label="Open file" disabled={aiFixing}>
+              <FolderOpen size={18} aria-hidden="true" />
+            </button>
             <input type="file" id="file" accept=".xml,.zip" multiple hidden />
-            <select id="sample" aria-label="Load a sample" disabled={aiFixing}>
-              <option value="">Load a sample</option>
-            </select>
+            <CustomSelect
+              id="sample"
+              ariaLabel="Load a sample"
+              placeholder="Load a sample"
+              value=""
+              options={sampleOptions}
+              disabled={aiFixing}
+              onChange={name => rendererRef.current?.loadSample(name)}
+            />
             <label>
               Time limit <input type="number" id="sec" min={0} max={86400} placeholder="sec" />
             </label>
-            <button id="bDebug">Show debug</button>
+            <button type="button" id="bDebug" className="xml-toolbar-icon" aria-label="Show debug" title="Show debug" aria-controls="debug">
+              <Bug size={18} aria-hidden="true" />
+            </button>
             <label className="x-sw">
               <input type="checkbox" role="switch" id="ttsOn" /> TTS
             </label>
@@ -375,24 +397,29 @@ export default function RenderPage() {
               <div className="ai-user-bar">
                 <span>Signed in as <strong>{session.user.email}</strong></span>
                 <span className="ai-count-pill">Today: {dailyUsed}/{FREE_DAILY_LIMIT} (Total: {requestCount})</span>
-                <button type="button" className="ai-upgrade-btn" onClick={() => setPricingOpen(true)}>
-                  Upgrade
-                </button>
-                <button
-                  type="button"
-                  className="ai-signout-btn"
-                  disabled={aiFixing}
-                  onClick={() => {
-                    void supabase?.auth.signOut()
-                    setAiOpen(false)
-                  }}
-                >
-                  Sign out
-                </button>
+                <div className="ai-account-actions">
+                  <button type="button" className="ai-upgrade-btn" onClick={() => setPricingOpen(true)}>
+                    Upgrade
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-signout-btn"
+                    aria-label="Sign out"
+                    title="Sign out"
+                    disabled={aiFixing}
+                    onClick={() => {
+                      void supabase?.auth.signOut()
+                      setAiOpen(false)
+                    }}
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
               <label htmlFor="aiFixInput">What would you like to change or fix in this QTI code?</label>
               <textarea
                 id="aiFixInput"
+                rows={1}
                 value={aiPrompt}
                 disabled={aiFixing}
                 placeholder="e.g., Fix the response processing, change font size of h6 to 16px, or convert to QTI 3.0…"

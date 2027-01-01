@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Delete, ArrowLeft, ArrowRight, Sparkles, FunctionSquare, Calculator, X, GripHorizontal } from 'lucide-react';
 import type { Kind, Mode } from '../utils/graphProject';
 
@@ -278,31 +278,62 @@ const FORM_SNIPPETS: Array<{ label: string; insert: string; cursorOffset?: numbe
 ];
 
 type MathKeyboardProps = {
-  isOpen: boolean;
   mode: Mode;
-  targetLabel?: string;
+  targetLabel: string;
+  initialValue: string;
+  selection: [number, number];
+  maxLength: number;
+  onConfirm: (value: string) => void;
   onClose: () => void;
-  onInsert: (text: string, cursorOffset?: number) => void;
-  onBackspace: () => void;
-  onMoveCursor: (delta: number) => void;
-  onClear: () => void;
   onLoadPreset: (preset: GraphPreset) => void;
 };
 
 export function MathKeyboard({
-  isOpen,
-  mode,
-  targetLabel,
-  onClose,
-  onInsert,
-  onBackspace,
-  onMoveCursor,
-  onClear,
+  mode, targetLabel, initialValue, selection, maxLength, onConfirm, onClose,
   onLoadPreset,
 }: MathKeyboardProps) {
   const [tab, setTab] = useState<KeyboardTab>('math');
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const previewRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = previewRef.current;
+    if (!field) return;
+    field.value = initialValue;
+    field.setSelectionRange(...selection);
+  }, [initialValue, selection]);
+
+  function onInsert(text: string, cursorOffset = 0) {
+    const field = previewRef.current;
+    if (!field) return;
+    const { selectionStart: start, selectionEnd: end } = field;
+    if (maxLength >= 0 && field.value.length - (end - start) + text.length > maxLength) return;
+    field.setRangeText(text, start, end, 'end');
+    const cursor = Math.max(start, start + text.length + cursorOffset);
+    field.setSelectionRange(cursor, cursor);
+    field.focus();
+  }
+
+  function onBackspace() {
+    const field = previewRef.current;
+    if (!field) return;
+    if (field.selectionStart === field.selectionEnd) field.selectionStart = Math.max(0, field.selectionStart - 1);
+    onInsert('');
+  }
+
+  function onMoveCursor(delta: number) {
+    const field = previewRef.current;
+    if (!field) return;
+    const pos = Math.max(0, Math.min(field.value.length, field.selectionStart + delta));
+    field.setSelectionRange(pos, pos);
+    field.focus();
+  }
+
+  function onClear() {
+    previewRef.current?.select();
+    onInsert('');
+  }
+
   const shellRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
@@ -356,9 +387,11 @@ export function MathKeyboard({
 
   return (
     <aside
-      className={`graph-math-keyboard${isOpen ? ' is-open' : ''}`}
+      className="graph-math-keyboard is-open"
       aria-label="Math keyboard"
-      aria-hidden={!isOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      }}
     >
       <div
         ref={shellRef}
@@ -408,11 +441,6 @@ export function MathKeyboard({
           </div>
 
           <div className="graph-mk-meta">
-            {targetLabel && (
-              <span className="graph-mk-target" title={`Inserting into ${targetLabel}`}>
-                {targetLabel}
-              </span>
-            )}
             <span className="graph-mk-mode-pill">{mode}</span>
             <button
               type="button"
@@ -425,6 +453,18 @@ export function MathKeyboard({
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           </div>
+        </div>
+
+        <div className="graph-mk-preview">
+          <label htmlFor="graph-equation-draft">{targetLabel}</label>
+          <textarea
+            id="graph-equation-draft"
+            ref={previewRef}
+            rows={1}
+            spellCheck={false}
+            maxLength={maxLength >= 0 ? maxLength : undefined}
+          />
+          <button type="button" className="worksheet-primary" onClick={() => onConfirm(previewRef.current!.value)}>OK</button>
         </div>
 
         <div className="graph-mk-body">

@@ -494,7 +494,7 @@ export const QTI_SAMPLES: Record<string, string> = {
 export function mountQTIRenderer(
     rootEl: HTMLElement,
     options: { initialXml?: string; onRender?: () => void } = {}
-): () => void {
+) {
     const $ = <T extends Element = HTMLElement>(s: string): T => rootEl.querySelector<T>(s)!;
 
     let pkg: QtiPackage | null = null;
@@ -2606,7 +2606,9 @@ export function mountQTIRenderer(
         $('#reader').hidden = !pref.tts;
         $<HTMLInputElement>('#ttsOn').checked = pref.tts;
         $<HTMLSelectElement>('#vRate').value = String(pref.rate);
-        $('#bDebug').textContent = pref.debug ? 'Hide debug' : 'Show debug';
+        const debugButton = $('#bDebug');
+        debugButton.title = pref.debug ? 'Hide debug' : 'Show debug';
+        debugButton.setAttribute('aria-label', debugButton.title);
         store.set('qti-renderer', pref);
         debug();
     }
@@ -2659,15 +2661,10 @@ export function mountQTIRenderer(
         }
     });
 
-    const sampleSelect = $<HTMLSelectElement>('#sample');
-    sampleSelect.replaceChildren(h('option', { value: '' }, 'Load a sample'));
-    for (const k of Object.keys(QTI_SAMPLES)) sampleSelect.append(h('option', { value: k }, k));
-    sampleSelect.onchange = e => {
-        const selEl = e.target as HTMLSelectElement;
-        const k = selEl.value;
-        if (k) load(new Map([['sample.xml', new TextEncoder().encode(QTI_SAMPLES[k])]]));
-        selEl.value = '';
-    };
+    function loadSample(name: string) {
+        const xml = QTI_SAMPLES[name];
+        if (xml) load(new Map([['sample.xml', new TextEncoder().encode(xml)]]));
+    }
 
     const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
     const onDragOver = (e: DragEvent) => {
@@ -2699,7 +2696,7 @@ export function mountQTIRenderer(
         preview();
     }
 
-    return () => {
+    function dispose() {
         TTS.stop();
         stopCustomAudio();
         window.clearInterval(clockT);
@@ -2711,5 +2708,7 @@ export function mountQTIRenderer(
         document.removeEventListener('dragleave', onDragLeave);
         document.removeEventListener('drop', onDrop);
         window.removeEventListener('pagehide', onPageHide);
-    };
+    }
+
+    return { loadSample, dispose };
 }

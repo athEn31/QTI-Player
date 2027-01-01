@@ -291,11 +291,20 @@
     font-weight: 600;
 }
 
+.qti-renderer-root .ai-account-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    margin-inline-start: auto;
+}
+
 .qti-renderer-root .ai-signout-btn {
-    margin-left: auto;
+    display: inline-grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
     min-height: 1.9rem;
-    padding: .2rem .8rem;
-    font-size: .82rem;
+    padding: 0;
 }
 
 .qti-renderer-root .ai-fix-panel label {
@@ -306,7 +315,6 @@
 
 .qti-renderer-root .ai-fix-panel textarea {
     width: 100%;
-    min-height: 4.5rem;
     padding: .7rem .9rem;
     border: 1px solid #9fb1c8;
     border-radius: 10px;
@@ -555,6 +563,32 @@
 
 .qti-renderer-root #tools :is(button:not(.x-main), select):hover {
     border-color: #b8c7d9;
+}
+
+.qti-renderer-root #tools .xml-toolbar-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 50%;
+}
+
+.qti-renderer-root #tools #sample {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 .65rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    font-size: .85rem;
+}
+
+.qti-renderer-root #tools #sample:hover:not(:disabled) {
+    border-color: #8fa3bd;
+    background: var(--tint);
 }
 
 .qti-renderer-root #sec {
