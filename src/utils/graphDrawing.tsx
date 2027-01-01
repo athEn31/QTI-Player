@@ -249,10 +249,10 @@ export function draw(
 
   const axisColors =
     three && v.coloredAxes ? ['#b43342', '#067956', '#2259a9'] : [v.axisColor, v.axisColor, v.axisColor];
-  const size = v.span * 0.34;
+  const size = v.span * 0.26;
   const origin = project([0, 0]);
   if (three && v.grid3d === 'Box') {
-    const boxSize = v.span * 0.24;
+    const boxSize = v.span * 0.21;
     const boxZ = boxSize * 0.72;
     const xBack = project([-boxSize, 0, 0])[2] <= project([boxSize, 0, 0])[2] ? -boxSize : boxSize;
     const yBack = project([0, -boxSize, 0])[2] <= project([0, boxSize, 0])[2] ? -boxSize : boxSize;

@@ -134,7 +134,7 @@ export const appearance = {
   polar: false,
   snap: false,
   snapGeometry: false,
-  tickSize: 15,
+  tickSize: 12,
   coloredAxes: true,
   xStep: 0,
   yStep: 0,
@@ -146,7 +146,7 @@ export const appearance = {
   yNumbers: true,
   xArrows: 'None',
   yArrows: 'None',
-  tickLength: 8,
+  tickLength: 6,
   grid3d: 'Plane',
 };
 export const ranges = { heightSpan: 0, equalUnits: true };
@@ -155,7 +155,7 @@ export const view = {
   ...appearance,
   x: 0,
   y: 0,
-  span: 16,
+  span: 28,
   yaw: 0.65,
   pitch: 0.52,
   axes: true,
