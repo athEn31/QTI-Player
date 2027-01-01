@@ -1,4 +1,4 @@
-import { compile } from '../src/utils/graphMath';
+import { compile } from '../src/utils/graphMath.js';
 
 export interface GraphIntent {
   mode: '2D' | '3D';

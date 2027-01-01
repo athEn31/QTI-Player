@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { hasConfiguredAiKeys, runWithAiEngine } from './ai-engine';
+import { hasConfiguredAiKeys, runWithAiEngine } from './ai-engine.js';
 import {
   buildFocusedGraphPrompt,
   buildGraphSystemPrompt,
@@ -9,7 +9,7 @@ import {
   PLANNER_SYSTEM_PROMPT,
   setCachedGraphPlan,
   validateGraphProjectJson,
-} from './graph-router';
+} from './graph-router.js';
 
   interface ReqLike {
     method?: string;
