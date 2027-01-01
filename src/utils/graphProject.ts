@@ -3,7 +3,8 @@ export const templates = {
   Label: ['', 'Label text'],
   Polar: ['4*cos(3*t)', 't min, t max (radians)'],
   Parametric: ['4*cos(t); 2*sin(t)', 't min, t max'],
-  Implicit: ['x^2 + y^2 = 9', 'Equation in x and y'],
+  Implicit: ['x^2 + y^2 = 9', 'Equation in x and y (or x, y, z in 3D)'],
+  Data: ['1, 2; 2, 4; 3, 5; 4, 8', 'Data points (x, y; ...)'],
   Function: ['a * sin(x)', 'x min, x max (optional)'],
   Surface: ['a * sin(x) * cos(y)', 'x min, x max, y min, y max'],
   Point: ['2, 1', 'Coordinates'],
@@ -30,6 +31,7 @@ export function kinds(mode: Mode): Kind[] {
         'Polar',
         'Parametric',
         'Implicit',
+        'Data',
         'Point',
         'Dependent Point',
         'Midpoint',
@@ -45,6 +47,8 @@ export function kinds(mode: Mode): Kind[] {
       ]
     : [
         'Surface',
+        'Implicit',
+        'Data',
         'Label',
         'Parametric',
         'Point',
@@ -60,6 +64,8 @@ export const palette = ['#2860ce', '#d14856', '#078572', '#8646bd', '#bc6408', '
 export function createObject(kind: Kind, mode: Mode, index: number) {
   let formula = templates[kind][0];
   if (mode === '3D') {
+    if (kind === 'Implicit') formula = 'x^2 + y^2 + z^2 = 9';
+    if (kind === 'Data') formula = '0, 0, 1; 1, 2, 2; 2, 1, 3; 3, 3, 2';
     if (kind === 'Parametric') formula = '3*cos(t); 3*sin(t); t/2';
     if (kind === 'Point') formula = '2, 1, 2';
     if (kind === 'Dependent Point') formula = 'a, b, f(a, b)';
@@ -76,7 +82,9 @@ export function createObject(kind: Kind, mode: Mode, index: number) {
           ? '-pi, pi'
           : kind === 'Surface'
             ? '-4, 4, -4, 4'
-            : '',
+            : mode === '3D' && kind === 'Implicit'
+              ? '-4, 4, -4, 4, -4, 4'
+              : '',
     name: kind + ' ' + (index + 1),
     color: palette[index % palette.length],
     width: 3,
@@ -104,6 +112,9 @@ export const objectStyle = {
   labelY: 0,
   mesh: 'Shaded',
   resolution: 28,
+  lighting: true,
+  translucent: false,
+  sliceAxis: 'None',
   coordinates: false,
   group: '',
 };
@@ -307,7 +318,8 @@ export function normalizeProjectJson(rawText: string, fallback: Project): string
       if (picked.labelColor !== '' && !/^#[a-f0-9]{6}$/i.test(picked.labelColor)) picked.labelColor = '';
       if (!['Dot', 'Ring', 'Square', 'Diamond', 'Cross'].includes(picked.marker)) picked.marker = base.marker;
       if (!['Shaded', 'Wireframe', 'Solid'].includes(picked.mesh)) picked.mesh = base.mesh;
-      if (![12, 20, 28, 40].includes(picked.resolution)) picked.resolution = base.resolution;
+      if (!['None', 'x', 'y', 'z'].includes(picked.sliceAxis)) picked.sliceAxis = base.sliceAxis;
+      if (![12, 20, 28, 40, 56, 72].includes(picked.resolution)) picked.resolution = base.resolution;
       if (!['Text', 'LaTeX', 'MathML'].includes(picked.labelMode)) picked.labelMode = base.labelMode;
       picked.label = picked.kind === 'Label';
       return picked;

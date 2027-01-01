@@ -1,5 +1,5 @@
 // Compile a small arithmetic grammar to numeric functions. No property access or JS evaluation.
-type Formula = (x: number, y: number) => number;
+type Formula = (x: number, y: number, z?: number) => number;
 
 export function splitExpressions(source: string, delimiters: string) {
   const parts: string[] = [];
@@ -96,7 +96,7 @@ export function compile(
     if (!t) throw Error('Complete the expression.');
     if (t === '-' || t === '+') {
       const arg = parse(4);
-      return (x, y) => (t === '-' ? -arg(x, y) : arg(x, y));
+      return (x, y, z) => (t === '-' ? -arg(x, y, z) : arg(x, y, z));
     }
     if (t === '(') {
       const inner = parse();
@@ -112,10 +112,10 @@ export function compile(
         expect(',');
         const no = parse();
         expect(')');
-        return (x, y) => (arg(x, y) ? yes(x, y) : no(x, y));
+        return (x, y, z) => (arg(x, y, z) ? yes(x, y, z) : no(x, y, z));
       }
       expect(')');
-      return (x, y) => functions[t](arg(x, y));
+      return (x, y, z) => functions[t](arg(x, y, z));
     }
     if (tokens[index] === '(' && Object.hasOwn(customFns, t)) {
       const fn = customFns[t];
@@ -125,13 +125,14 @@ export function compile(
         index++;
         const arg2 = parse();
         expect(')');
-        return (x, y) => fn(arg1(x, y), arg2(x, y));
+        return (x, y, z) => fn(arg1(x, y, z), arg2(x, y, z));
       }
       expect(')');
-      return (x, y) => fn(arg1(x, y));
+      return (x, y, z) => fn(arg1(x, y, z));
     }
     if ((t === 'x' || t === 't') && variables.includes(t)) return (x) => x;
     if (t === 'y' && variables.includes(t)) return (_, y) => y;
+    if (t === 'z' && variables.includes(t)) return (_x, _y, z = 0) => z;
     const n =
       t === 'pi' ? Math.PI : t === 'e' ? Math.E : Object.hasOwn(constants, t) ? constants[t] : Number(t);
     if (!Number.isFinite(n)) throw Error('Unknown value “' + t + '”.');
@@ -148,7 +149,7 @@ export function compile(
       if (!implicit) index++;
       const left = result;
       const right = parse(p + Number(op !== '^'));
-      result = (x, y) => combine(op, left(x, y), right(x, y));
+      result = (x, y, z) => combine(op, left(x, y, z), right(x, y, z));
     }
     return result;
   }

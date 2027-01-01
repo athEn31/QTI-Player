@@ -1,4 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
+import { hasConfiguredAiKeys, runWithAiEngine } from './ai-engine';
+import {
+  buildFocusedGraphPrompt,
+  buildGraphSystemPrompt,
+  classifyGraphIntent,
+  getCachedGraphPlan,
+  parseGraphPlan,
+  PLANNER_SYSTEM_PROMPT,
+  setCachedGraphPlan,
+  validateGraphProjectJson,
+} from './graph-router';
 
   interface ReqLike {
     method?: string;
@@ -66,36 +77,66 @@ function applyGraphPatches(jsonStr: string, raw: string): string | null {
 
   if (jsonCandidate.startsWith('{') || jsonCandidate.startsWith('[')) {
     try {
-      const parsed = JSON.parse(jsonCandidate) as { patches?: PatchOp[]; fullJson?: unknown } | PatchOp[];
+      const parsed = JSON.parse(jsonCandidate) as {
+        patches?: PatchOp[];
+        fullJson?: unknown;
+        mode?: '2D' | '3D';
+        objects?: Array<Record<string, unknown>>;
+        append?: boolean;
+      } | PatchOp[];
+      let resultJson: string | null = null;
+
       if (!Array.isArray(parsed) && parsed.fullJson && typeof parsed.fullJson === 'object') {
-        return JSON.stringify(parsed.fullJson);
-      }
-      const patches = Array.isArray(parsed) ? parsed : parsed.patches;
-      if (Array.isArray(patches) && patches.length > 0) {
-        let updated = jsonStr;
-        let applied = 0;
-        for (const p of patches) {
-          if (typeof p.search === 'string' && typeof p.replace === 'string' && p.search.length > 0) {
-            if (updated.includes(p.search)) {
-              updated = updated.replace(p.search, p.replace);
-              applied++;
-            } else {
-              const esc = p.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-              const re = new RegExp(esc);
-              if (re.test(updated)) {
-                updated = updated.replace(re, p.replace);
+        resultJson = JSON.stringify(parsed.fullJson);
+      } else if (!Array.isArray(parsed) && Array.isArray(parsed.objects) && parsed.objects.length > 0) {
+        const proj = JSON.parse(jsonStr) as Record<string, unknown>;
+        const targetMode: '2D' | '3D' =
+          parsed.mode === '3D' || parsed.mode === '2D'
+            ? parsed.mode
+            : proj.mode === '3D'
+              ? '3D'
+              : '2D';
+        proj.mode = targetMode;
+        const scene =
+          proj[targetMode] && typeof proj[targetMode] === 'object'
+            ? (proj[targetMode] as Record<string, unknown>)
+            : { objects: [], sliders: {}, view: {} };
+        const existing = Array.isArray(scene.objects) ? scene.objects : [];
+        scene.objects = parsed.append ? [...existing, ...parsed.objects] : parsed.objects;
+        proj[targetMode] = scene;
+        resultJson = JSON.stringify(proj);
+      } else {
+        const patches = Array.isArray(parsed) ? parsed : parsed.patches;
+        if (Array.isArray(patches) && patches.length > 0) {
+          let updated = jsonStr;
+          let applied = 0;
+          for (const p of patches) {
+            if (typeof p.search === 'string' && typeof p.replace === 'string' && p.search.length > 0) {
+              if (updated.includes(p.search)) {
+                updated = updated.replace(p.search, p.replace);
                 applied++;
+              } else {
+                const esc = p.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+                const re = new RegExp(esc);
+                if (re.test(updated)) {
+                  updated = updated.replace(re, p.replace);
+                  applied++;
+                }
               }
             }
           }
-        }
-        if (applied > 0) {
-          JSON.parse(updated);
-          return updated;
+          if (applied > 0) {
+            JSON.parse(updated);
+            resultJson = updated;
+          }
+        } else if (!Array.isArray(parsed) && 'mode' in (parsed as Record<string, unknown>)) {
+          resultJson = JSON.stringify(parsed);
         }
       }
-      if (!Array.isArray(parsed) && 'mode' in (parsed as Record<string, unknown>)) {
-        return JSON.stringify(parsed);
+
+      if (resultJson) {
+        const err = validateGraphProjectJson(resultJson);
+        if (!err) return resultJson;
       }
     } catch {
       return null;
@@ -112,17 +153,6 @@ function extractXml(raw: string): string {
   const end = candidate.lastIndexOf('>');
   if (start >= 0 && end > start) return candidate.slice(start, end + 1);
   return candidate;
-}
-
-function getApiKeys(): string[] {
-  const list = [
-    ...(process.env.OPENROUTER_API_KEYS || '').split(','),
-    process.env.OPENROUTER_API_KEY || '',
-    process.env.OPENROUTER_FALLBACK_API_KEY || '',
-  ]
-    .map(k => k.trim())
-    .filter(Boolean);
-  return [...new Set(list)];
 }
 
 const FREE_DAILY_LIMIT = 10;
@@ -162,26 +192,6 @@ function getClientIp(headers: Record<string, string | string[] | undefined>): st
   return (Array.isArray(realIp) ? realIp[0] : realIp) || 'unknown';
 }
 
-const FREE_MODELS_DEFAULT = [
-  'google/gemma-4-26b-a4b-it:free',
-  'google/gemma-4-31b-it:free',
-  'nvidia/nemotron-3.5-lightning:free',
-  'openrouter/free',
-];
-
-const isFreeModel = (m: string) => m === 'openrouter/free' || m.endsWith(':free');
-
-function getModels(): string[] {
-  const raw = process.env.OPENROUTER_MODELS || process.env.OPENROUTER_MODEL || '';
-  const freeFromEnv = [...new Set(raw.split(',').map(m => m.trim()).filter(m => m && isFreeModel(m)))];
-  return freeFromEnv.length ? freeFromEnv : FREE_MODELS_DEFAULT;
-}
-
-function isQuotaOrRetryable(status: number, bodyText: string): boolean {
-  if ([402, 404, 408, 429, 500, 502, 503, 504].includes(status)) return true;
-  return /quota|rate.?limit|insufficient|exceeded|overload|unavailable/i.test(bodyText);
-}
-
 const GENERIC_AI_ERROR = 'Please try again after sometime.';
 
 export default async function handler(req: ReqLike, res: ResLike) {
@@ -196,9 +206,8 @@ export default async function handler(req: ReqLike, res: ResLike) {
       return res.status(429).json({ error: GENERIC_AI_ERROR });
     }
 
-    const keys = getApiKeys();
-    if (!keys.length) {
-      console.error('OPENROUTER_API_KEY is not configured.');
+    if (!hasConfiguredAiKeys()) {
+      console.error('No AI provider API keys configured.');
       return res.status(503).json({ error: GENERIC_AI_ERROR });
     }
 
@@ -278,76 +287,56 @@ export default async function handler(req: ReqLike, res: ResLike) {
       });
     }
 
-    const models = getModels();
     const referer = String(req.headers.origin || req.headers.referer || 'https://qti-player-phi.vercel.app');
-    let fixedContent = '';
-    let lastError = 'All OpenRouter keys/models failed or reached quota.';
 
-    const systemPrompt =
-      target === 'graph'
-        ? 'You are an expert 2D & 3D math graph JSON editor for QTI Elite Graph Studio. Apply the user instruction to the provided Graph Studio Project JSON accurately while preserving its schema (mode, 2D/3D objects, sliders, view). Return ONLY a JSON object with minimal search-and-replace patches: {"patches":[{"search":"exact substring from input JSON","replace":"new substring"}]}. Only if the entire JSON must be rewritten, return {"fullJson":{...}}. No markdown or extra text.'
-        : 'You are an expert IMS QTI 2.1, 2.2, and 3.0 XML editor. Apply the user instruction to the provided QTI XML accurately while preserving existing structure and attributes unless asked to change them. To respond as fast as possible, return ONLY a JSON object with minimal search-and-replace patches: {"patches":[{"search":"exact substring from input XML","replace":"new substring"}]}. Keep "search" short but unique. Only if the entire document must be rewritten, return {"fullXml":"<...>"}. No markdown or extra text.';
-
-    outer: for (const apiKey of keys) {
-      for (const model of models) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
-        try {
-          const orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            signal: controller.signal,
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${apiKey}`,
-              'HTTP-Referer': referer,
-              'X-Title': 'QTI Elite',
-            },
-            body: JSON.stringify({
-              model,
-              temperature: 0,
-              max_tokens: 2048,
-              reasoning: { effort: 'none' },
-              messages: [
-                { role: 'system', content: systemPrompt },
-                {
-                  role: 'user',
-                  content: `Instruction: ${instruction}\n\n${target === 'graph' ? 'Graph JSON' : 'QTI XML'}:\n${sourceText}`,
-                },
-              ],
-            }),
-          });
-
-          if (!orRes.ok) {
-            const errText = await orRes.text();
-            lastError = `OpenRouter error (${orRes.status}): ${errText.slice(0, 180)}`;
-            if (isQuotaOrRetryable(orRes.status, errText)) {
-              continue;
-            }
-            break;
-          }
-
-          const orJson = (await orRes.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const rawContent = orJson.choices?.[0]?.message?.content || '';
-          const candidate = target === 'graph' ? applyGraphPatches(sourceText, rawContent) : applyPatches(sourceText, rawContent);
-          if (candidate) {
-            fixedContent = candidate;
-            break outer;
-          }
-          lastError = `OpenRouter response did not contain valid ${target === 'graph' ? 'JSON' : 'XML'}.`;
-        } catch (err) {
-          lastError = err instanceof Error ? err.message : 'Network error calling OpenRouter.';
-        } finally {
-          clearTimeout(timer);
-        }
+    let systemPrompt: string;
+    if (target === 'graph') {
+      let currentMode: '2D' | '3D' = '2D';
+      try {
+        const parsedProj = JSON.parse(sourceText) as { mode?: string };
+        if (parsedProj.mode === '3D') currentMode = '3D';
+      } catch {
+        /* fallback to 2D */
       }
+      const intent = classifyGraphIntent(instruction, currentMode);
+      if (intent.confident) {
+        systemPrompt = buildGraphSystemPrompt(intent);
+      } else {
+        let plan = getCachedGraphPlan(currentMode, instruction);
+        if (!plan) {
+          const planRes = await runWithAiEngine({
+            systemPrompt: PLANNER_SYSTEM_PROMPT,
+            userPrompt: `Current mode: ${currentMode}\nRequest: ${instruction}`,
+            referer,
+            parseAndValidate: parseGraphPlan,
+          });
+          if ('value' in planRes) {
+            plan = planRes.value;
+            setCachedGraphPlan(currentMode, instruction, plan);
+          }
+        }
+        systemPrompt = plan ? buildFocusedGraphPrompt(plan) : buildGraphSystemPrompt(intent);
+      }
+    } else {
+      systemPrompt =
+        'You are an expert IMS QTI 2.1, 2.2, and 3.0 XML editor. Apply the user instruction to the provided QTI XML accurately while preserving existing structure and attributes unless asked to change them. To respond as fast as possible, return ONLY a JSON object with minimal search-and-replace patches: {"patches":[{"search":"exact substring from input XML","replace":"new substring"}]}. Keep "search" short but unique. Only if the entire document must be rewritten, return {"fullXml":"<...>"}. No markdown or extra text.';
     }
 
-    if (!fixedContent) {
-      console.error('AI Fix failed:', lastError);
+    const userPrompt = `Instruction: ${instruction}\n\n${target === 'graph' ? 'Graph JSON' : 'QTI XML'}:\n${sourceText}`;
+
+    const engineResult = await runWithAiEngine({
+      systemPrompt,
+      userPrompt,
+      referer,
+      parseAndValidate: (rawContent) =>
+        target === 'graph' ? applyGraphPatches(sourceText, rawContent) : applyPatches(sourceText, rawContent),
+    });
+
+    if ('error' in engineResult) {
+      console.error('AI Engine failed:', engineResult.error);
       return res.status(502).json({ error: GENERIC_AI_ERROR });
     }
+    const fixedContent = engineResult.value;
 
     // Track request count in Supabase ai_fix_usage table
     const nextCount = prevTotal + 1;

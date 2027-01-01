@@ -901,7 +901,10 @@ export default function GraphStudioPage() {
     return draw(preview[preview.mode], preview.mode, canvas.width, canvas.height, math?.typeset);
   }, [replay, canvas, math]);
   const nextSlider = 'abcd'.split('').find((k) => !sliders[k]);
-  const isPlot = obj && ['Function', 'Surface', 'Polar', 'Parametric'].includes(obj.kind);
+  const isPlot =
+    obj &&
+    (['Function', 'Surface', 'Polar', 'Parametric'].includes(obj.kind) ||
+      (mode === '3D' && obj.kind === 'Implicit'));
   return (
     <main className="worksheet-tool graph-tool">
       <div className="worksheet-shell">
@@ -1276,10 +1279,73 @@ export default function GraphStudioPage() {
                         type="text"
                         id="graph-formula"
                         spellCheck={false}
-                        maxLength={256}
+                        maxLength={obj.kind === 'Data' ? 2000 : 256}
                         value={obj.formula}
                         onChange={(e) => edit({ formula: e.target.value })}
                       />
+                      {obj.kind === 'Data' &&
+                        (() => {
+                          const dimCount = mode === '3D' ? 3 : 2;
+                          const rows = obj.formula
+                            .split(';')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((row) => {
+                              const cols = row.split(',').map((c) => c.trim());
+                              while (cols.length < dimCount) cols.push('0');
+                              return cols.slice(0, dimCount);
+                            });
+                          const syncRows = (next: string[][]) =>
+                            edit({ formula: next.map((r) => r.join(', ')).join('; ') });
+                          return (
+                            <div className={`graph-data-table${mode === '3D' ? ' is-3d' : ''}`}>
+                              <div className="graph-data-head">
+                                <span>x</span>
+                                <span>y</span>
+                                {mode === '3D' && <span>z</span>}
+                                <span />
+                              </div>
+                              {rows.map((row, rIdx) => (
+                                <div className="graph-data-row" key={rIdx}>
+                                  {row.map((cell, cIdx) => (
+                                    <input
+                                      key={cIdx}
+                                      type="text"
+                                      aria-label={`Point ${rIdx + 1} ${['x', 'y', 'z'][cIdx]}`}
+                                      value={cell}
+                                      onChange={(e) => {
+                                        const next = rows.map((r) => [...r]);
+                                        next[rIdx][cIdx] = e.target.value;
+                                        syncRows(next);
+                                      }}
+                                    />
+                                  ))}
+                                  <button
+                                    type="button"
+                                    className="graph-data-del"
+                                    aria-label={`Remove point ${rIdx + 1}`}
+                                    disabled={rows.length <= 1}
+                                    onClick={() => syncRows(rows.filter((_, idx) => idx !== rIdx))}
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                className="graph-data-add"
+                                onClick={() => {
+                                  const last = rows[rows.length - 1];
+                                  const nextX = last ? String((Number(last[0]) || 0) + 1) : '0';
+                                  const newRow = mode === '3D' ? [nextX, '0', '0'] : [nextX, '0'];
+                                  syncRows([...rows, newRow]);
+                                }}
+                              >
+                                + Add point
+                              </button>
+                            </div>
+                          );
+                        })()}
                       {obj.kind === 'Region' &&
                         (() => {
                           const [idsPart, seedPart] = obj.formula.split('|');
@@ -1459,7 +1525,9 @@ export default function GraphStudioPage() {
                                 ? 'Full view'
                                 : obj.kind === 'Surface'
                                   ? 'Enter four bounds'
-                                  : '0, 2*pi'
+                                  : obj.kind === 'Implicit'
+                                    ? '-4, 4, -4, 4, -4, 4'
+                                    : '0, 2*pi'
                             }
                             value={obj.domain}
                             onChange={(e) => edit({ domain: e.target.value })}
@@ -1510,7 +1578,7 @@ export default function GraphStudioPage() {
                       </label>
                     </div>
                   )}
-                  <ObjectStyle obj={obj} edit={edit} />
+                  <ObjectStyle obj={obj} edit={edit} mode={mode} />
                 </fieldset>
                 <div className="graph-row">
                   {(['dash', 'label', 'locked'] as const).map((k, i) =>

@@ -9,12 +9,77 @@ import { isLinear, sampleCurve, type Shape } from './geometryPrimitives';
 import { createVirtualAxis, solveBoundedRegion, type ClipShape } from './graphRegions';
 import type { ReactNode } from 'react';
 import { compile } from './graphMath';
+import { extractImplicit3DMesh } from './implicit3d';
 import type { Scene, Mode, GraphObject } from './graphProject';
 
 type Point = number[];
 const xy = (p: Point) => p[0].toFixed(2) + ',' + p[1].toFixed(2);
 const path = (points: Point[]) => 'M' + points.map(xy).join('L');
 const valid = (p: Point) => p.every((n) => Number.isFinite(n) && Math.abs(n) < 1e8);
+
+function parseHexColor(hex: string): [number, number, number] {
+  const m = /^#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})$/i.exec(hex.trim());
+  if (!m) return [40, 96, 206];
+  return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+}
+
+/**
+ * Compute Blinn-Phong 3D shaded RGB color from camera-space polygon vertices [sx, sy, depth].
+ */
+function shadeFaceColor(
+  baseHex: string,
+  pts: Point[],
+  scale: number,
+  lighting: boolean,
+): string {
+  if (!lighting || pts.length < 3) return baseHex;
+  const [r, g, b] = parseHexColor(baseHex);
+  const p0 = pts[0],
+    p1 = pts[1],
+    p2 = pts[2];
+  const ux = p1[0] - p0[0],
+    uy = -(p1[1] - p0[1]),
+    uz = (p1[2] - p0[2]) * scale;
+  const vx = p2[0] - p0[0],
+    vy = -(p2[1] - p0[1]),
+    vz = (p2[2] - p0[2]) * scale;
+  let nx = uy * vz - uz * vy,
+    ny = uz * vx - ux * vz,
+    nz = ux * vy - uy * vx;
+  const len = Math.hypot(nx, ny, nz);
+  if (len < 1e-6) return baseHex;
+  nx /= len;
+  ny /= len;
+  nz /= len;
+  // Double-sided normal facing camera (+z)
+  if (nz < 0) {
+    nx = -nx;
+    ny = -ny;
+    nz = -nz;
+  }
+  // Key light from top-left-front
+  const lx = -0.48,
+    ly = 0.56,
+    lz = 0.67;
+  const diff = Math.max(0, nx * lx + ny * ly + nz * lz);
+  // Half-vector between light L and view V=(0,0,1)
+  const hx = lx,
+    hy = ly,
+    hz = lz + 1;
+  const hLen = Math.hypot(hx, hy, hz) || 1;
+  const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen), 28) * 0.52;
+  const rim = (1 - nz) * 0.08;
+  const shade = 0.24 + diff * 0.72 + rim;
+  const mix = (c: number) => Math.max(0, Math.min(255, Math.round(c * shade + 255 * spec)));
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+}
+
+function isSlicedOut(worldPts: Point[], sliceAxis: string): boolean {
+  if (sliceAxis !== 'x' && sliceAxis !== 'y' && sliceAxis !== 'z') return false;
+  const idx = sliceAxis === 'x' ? 0 : sliceAxis === 'y' ? 1 : 2;
+  const avg = worldPts.reduce((sum, p) => sum + p[idx], 0) / worldPts.length;
+  return avg > 0;
+}
 export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?: typeof typeset, findIntersections = false) {
   const { view: v, objects, sliders } = scene;
   const constants = Object.fromEntries(Object.entries(sliders).map(([k, s]) => [k, s.value]));
@@ -380,15 +445,162 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
         </g>
       );
     } else if (kind === 'Implicit') {
-      const result = contour(
-        formula,
-        constants,
-        (x, y) => [v.x + (x - W / 2) / scale, v.y - (y - H / 2) / scaleY],
-        W,
-        H,
+      if (three) {
+        const sides = formula.split('=');
+        if (sides.length > 2) throw Error('Use at most one = sign.');
+        const expr = sides.length === 2 ? `(${sides[0]})-(${sides[1]})` : formula;
+        const f = compile(expr, constants, 'xyz', customFns);
+        const rawBounds = o.domain.trim() ? values(o.domain) : [-4, 4, -4, 4, -4, 4];
+        const bounds: [number, number, number, number, number, number] =
+          rawBounds.length === 2 && rawBounds[0] < rawBounds[1]
+            ? [rawBounds[0], rawBounds[1], rawBounds[0], rawBounds[1], rawBounds[0], rawBounds[1]]
+            : rawBounds.length === 6 &&
+                rawBounds[0] < rawBounds[1] &&
+                rawBounds[2] < rawBounds[3] &&
+                rawBounds[4] < rawBounds[5]
+              ? [rawBounds[0], rawBounds[1], rawBounds[2], rawBounds[3], rawBounds[4], rawBounds[5]]
+              : (() => {
+                  throw Error('Enter 2 bounds (min, max) or 6 bounds (xMin, xMax, yMin, yMax, zMin, zMax).');
+                })();
+        const cacheKey = `${formula}|${bounds.join(',')}|${o.resolution}|${JSON.stringify(constants)}`;
+        const tris = extractImplicit3DMesh((x, y, z) => f(x, y, z), bounds, o.resolution, cacheKey);
+        const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
+        for (let i = 0; i < tris.length; i++) {
+          const tri = tris[i];
+          if (isSlicedOut(tri, o.sliceAxis)) continue;
+          const proj = tri.map(project);
+          if (!proj.every(valid)) continue;
+          label ??= proj[0];
+          if (!o.visible) continue;
+          const depth = (proj[0][2] + proj[1][2] + proj[2][2]) / 3;
+          const fillCol = shadeFaceColor(color, proj, scale, o.lighting);
+          const strokeCol = o.mesh === 'Solid' && o.lighting ? fillCol : color;
+          faces.push({
+            depth,
+            el: (
+              <path
+                key={o.id + '-imp-' + i}
+                data-object={o.id}
+                d={path(proj) + 'Z'}
+                fill={fillCol}
+                fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
+                opacity={faceOpacity}
+                stroke={strokeCol}
+                strokeWidth={o.mesh === 'Solid' ? 0.65 : width * 0.18}
+                strokeLinejoin="round"
+                strokeDasharray={o.dash ? '3 3' : undefined}
+              />
+            ),
+          });
+        }
+      } else {
+        const result = contour(
+          formula,
+          constants,
+          (x, y) => [v.x + (x - W / 2) / scale, v.y - (y - H / 2) / scaleY],
+          W,
+          H,
+        );
+        label = result.label;
+        body = <path d={result.d} strokeLinecap="round" />;
+      }
+    } else if (kind === 'Data') {
+      const a = values(formula);
+      if (a.length < dim || a.length % dim !== 0) {
+        throw Error(
+          three
+            ? 'Enter (x, y, z) triples separated by semicolons (e.g. 0, 0, 1; 1, 2, 2).'
+            : 'Enter (x, y) pairs separated by semicolons (e.g. 1, 2; 2, 4; 3, 5).',
+        );
+      }
+      const worldPts = Array.from({ length: a.length / dim }, (_, i) => a.slice(i * dim, (i + 1) * dim));
+      const pts = worldPts.map(project);
+      const validPts = pts.filter(valid);
+      if (!validPts.length) throw Error('No valid data points to plot.');
+      label = validPts[0];
+      const showLine = o.mesh !== 'Wireframe';
+      const showPoints = o.mesh !== 'Solid';
+      const r = width + 3;
+      const renderMarker = (p: Point, idx: number, wp: number[]) => (
+        <g key={idx} transform={'translate(' + xy(p) + ')'}>
+          {o.marker === 'Ring' ? (
+            <circle r={r} fill="none" stroke={color} strokeWidth={Math.max(1.5, width * 0.7)} />
+          ) : o.marker === 'Cross' ? (
+            <path
+              d={path([[-r, -r], [r, r]]) + path([[r, -r], [-r, r]])}
+              stroke={color}
+              strokeWidth={Math.max(1.5, width * 0.7)}
+            />
+          ) : o.marker === 'Square' || o.marker === 'Diamond' ? (
+            <rect
+              x={-r}
+              y={-r}
+              width={2 * r}
+              height={2 * r}
+              fill={color}
+              transform={o.marker === 'Diamond' ? 'rotate(45)' : undefined}
+            />
+          ) : (
+            <circle r={r} fill={color} />
+          )}
+          {o.coordinates && (
+            <text
+              x={r + 4}
+              y={-4}
+              fontSize={12}
+              fontWeight={600}
+              fill={color}
+              stroke="none"
+            >
+              ({wp.map((n) => Number(n.toFixed(3))).join(', ')})
+            </text>
+          )}
+        </g>
       );
-      label = result.label;
-      body = <path d={result.d} strokeLinecap="round" />;
+
+      if (three) {
+        if (!o.visible) return null;
+        if (showLine) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            if (!valid(pts[i]) || !valid(pts[i + 1])) continue;
+            faces.push({
+              depth: (pts[i][2] + pts[i + 1][2]) / 2,
+              el: (
+                <path
+                  key={`${o.id}-dl-${i}`}
+                  data-object={o.id}
+                  d={path([pts[i], pts[i + 1]])}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={width}
+                  strokeOpacity={o.opacity / 100}
+                  strokeDasharray={o.dash ? '6 5' : undefined}
+                />
+              ),
+            });
+          }
+        }
+        if (showPoints) {
+          for (let i = 0; i < pts.length; i++) {
+            if (!valid(pts[i])) continue;
+            faces.push({
+              depth: pts[i][2],
+              el: (
+                <g key={`${o.id}-dp-${i}`} data-object={o.id} opacity={o.opacity / 100}>
+                  {renderMarker(pts[i], i, worldPts[i])}
+                </g>
+              ),
+            });
+          }
+        }
+      } else {
+        body = (
+          <>
+            {showLine && validPts.length > 1 && <path d={path(validPts)} fill="none" />}
+            {showPoints && pts.map((p, i) => (valid(p) ? renderMarker(p, i, worldPts[i]) : null))}
+          </>
+        );
+      }
     } else if (kind === 'Function' || kind === 'Polar' || kind === 'Parametric') {
       const sample = curve(o, constants, dim, customFns);
       const explicit = kind === 'Function';
@@ -457,17 +669,27 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
         }
       }
       const n = o.resolution;
-      const mesh = Array.from({ length: n + 1 }, (_, i) =>
-        Array.from({ length: n + 1 }, (_, j) => project(sample(i / n, j / n))),
+      const worldMesh = Array.from({ length: n + 1 }, (_, i) =>
+        Array.from({ length: n + 1 }, (_, j) => sample(i / n, j / n)),
       );
+      const mesh = worldMesh.map((row) => row.map(project));
+      const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n; j++) {
+          const wQuad = [
+            worldMesh[i][j],
+            worldMesh[i + 1][j],
+            worldMesh[i + 1][j + 1],
+            worldMesh[i][j + 1],
+          ];
+          if (isSlicedOut(wQuad, o.sliceAxis)) continue;
           const quad = [mesh[i][j], mesh[i + 1][j], mesh[i + 1][j + 1], mesh[i][j + 1]];
           if (!quad.every(valid) || quad.some((p) => Math.abs(p[1] - quad[0][1]) > H)) continue;
           label ??= quad[0];
           if (!o.visible) continue;
           const depth = quad.reduce((sum, p) => sum + p[2], 0) / 4;
-          const shade = Math.min(0.92, Math.max(0.25, 0.55 + depth * 0.065));
+          const fillCol = shadeFaceColor(color, quad, scale, o.lighting);
+          const strokeCol = o.mesh === 'Solid' && o.lighting ? fillCol : color;
           faces.push({
             depth,
             el: (
@@ -475,11 +697,12 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
                 key={o.id + '-' + i + '-' + j}
                 data-object={o.id}
                 d={path(quad) + 'Z'}
-                fill={color}
-                fillOpacity={o.mesh === 'Wireframe' ? 0 : o.mesh === 'Solid' ? 1 : shade}
-                opacity={o.opacity / 100}
-                stroke={color}
-                strokeWidth={o.mesh === 'Solid' ? 0.6 : width * 0.22}
+                fill={fillCol}
+                fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
+                opacity={faceOpacity}
+                stroke={strokeCol}
+                strokeWidth={o.mesh === 'Solid' ? 0.65 : width * 0.22}
+                strokeLinejoin="round"
                 strokeDasharray={o.dash ? '3 3' : undefined}
               />
             ),
