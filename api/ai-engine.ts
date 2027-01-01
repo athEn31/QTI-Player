@@ -64,12 +64,12 @@ export function hasConfiguredAiKeys(): boolean {
 
 const GEMINI_MODELS_DEFAULT = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'];
 const OPENROUTER_MODELS_DEFAULT = [
-  'google/gemma-4-26b-a4b-it:free',
-  'google/gemma-4-31b-it:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'mistralai/mistral-small-3.1-24b-instruct:free',
   'nvidia/nemotron-3.5-lightning:free',
   'openrouter/free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'z-ai/glm-5.3:free',
 ];
 
 const isFreeOpenRouterModel = (m: string) => m === 'openrouter/free' || m.endsWith(':free');

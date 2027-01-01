@@ -233,6 +233,7 @@
 .graph-slider strong {
   overflow-wrap: anywhere;
 }
+.graph-tool .worksheet-card.graph-preview,
 .graph-preview {
   padding: 0;
   overflow: hidden;
