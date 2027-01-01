@@ -126,6 +126,41 @@ function getApiKeys(): string[] {
 }
 
 const FREE_DAILY_LIMIT = 10;
+const MAX_SOURCE_CHARS = 120_000;
+const MAX_INSTRUCTION_CHARS = 2_000;
+const IP_WINDOW_MS = 60_000;
+const IP_MAX_REQUESTS = 20;
+const USER_WINDOW_MS = 60_000;
+const USER_MAX_REQUESTS = 6;
+
+const ipHits = new Map<string, { count: number; resetAt: number }>();
+const userHits = new Map<string, { count: number; resetAt: number }>();
+const inFlightUsers = new Set<string>();
+
+function checkRateLimit(store: Map<string, { count: number; resetAt: number }>, key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  if (store.size > 5000) {
+    for (const [k, v] of store) {
+      if (v.resetAt <= now) store.delete(k);
+    }
+  }
+  const entry = store.get(key);
+  if (!entry || entry.resetAt <= now) {
+    store.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
+function getClientIp(headers: Record<string, string | string[] | undefined>): string {
+  const fwd = headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd) ? fwd[0] : fwd;
+  if (raw) return raw.split(',')[0].trim();
+  const realIp = headers['x-real-ip'];
+  return (Array.isArray(realIp) ? realIp[0] : realIp) || 'unknown';
+}
 
 const FREE_MODELS_DEFAULT = [
   'google/gemma-4-26b-a4b-it:free',
@@ -150,9 +185,15 @@ function isQuotaOrRetryable(status: number, bodyText: string): boolean {
 const GENERIC_AI_ERROR = 'Please try again after sometime.';
 
 export default async function handler(req: ReqLike, res: ResLike) {
+  let activeUserId = '';
   try {
     if (req.method !== 'POST') {
       return res.status(405).json({ error: GENERIC_AI_ERROR });
+    }
+
+    const clientIp = getClientIp(req.headers);
+    if (!checkRateLimit(ipHits, clientIp, IP_MAX_REQUESTS, IP_WINDOW_MS)) {
+      return res.status(429).json({ error: GENERIC_AI_ERROR });
     }
 
     const keys = getApiKeys();
@@ -199,12 +240,24 @@ export default async function handler(req: ReqLike, res: ResLike) {
     const sourceText = target === 'graph' ? String(body.json || '') : String(body.xml || '');
     const instruction = String(body.instruction || '');
 
+    const userId = userData.user.id;
+    if (!checkRateLimit(userHits, userId, USER_MAX_REQUESTS, USER_WINDOW_MS)) {
+      return res.status(429).json({ error: GENERIC_AI_ERROR });
+    }
+    if (inFlightUsers.has(userId)) {
+      return res.status(429).json({ error: GENERIC_AI_ERROR });
+    }
+    inFlightUsers.add(userId);
+    activeUserId = userId;
+
     if (!sourceText.trim() || !instruction.trim()) {
       return res.status(400).json({ error: 'Both source content and instruction are required.' });
     }
+    if (sourceText.length > MAX_SOURCE_CHARS || instruction.length > MAX_INSTRUCTION_CHARS) {
+      return res.status(413).json({ error: 'Input is too large for AI Fix. Please shorten your snippet or instruction.' });
+    }
 
     // Check daily free limit (10 requests/day) before calling OpenRouter
-    const userId = userData.user.id;
     const today = new Date().toISOString().slice(0, 10);
     const { data: existing } = await sb
       .from('ai_fix_usage')
@@ -321,5 +374,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return res.status(500).json({
       error: GENERIC_AI_ERROR,
     });
+  } finally {
+    if (activeUserId) inFlightUsers.delete(activeUserId);
   }
 }
