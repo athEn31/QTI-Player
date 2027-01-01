@@ -115,6 +115,8 @@ export const objectStyle = {
   lighting: true,
   translucent: false,
   sliceAxis: 'None',
+  contourPalette: 'Rainbow',
+  contourLineContrast: 70,
   coordinates: false,
   group: '',
 };
@@ -145,6 +147,7 @@ export const appearance = {
   xArrows: 'None',
   yArrows: 'None',
   tickLength: 8,
+  grid3d: 'Plane',
 };
 export const ranges = { heightSpan: 0, equalUnits: true };
 export const view = {
@@ -220,6 +223,7 @@ export function readProject(text: string): Project {
       [v.xStep, v.yStep].some((n) => n < 0 || n > 10000) ||
       [v.xEvery, v.yEvery].some((n) => !Number.isInteger(n) || n < 0 || n > 10000) ||
       [v.xArrows, v.yArrows].some((s) => !['None', 'Both', 'Positive', 'Negative'].includes(s)) ||
+      !['Plane', 'Box'].includes(v.grid3d) ||
       v.tickLength < 2 ||
       v.tickLength > 24 ||
       v.spacing < 0 ||
@@ -244,7 +248,10 @@ export function readProject(text: string): Project {
         !fields(o, createObject('Point', mode, 0)) ||
         !kinds(mode).includes(o.kind) ||
         !['Dot', 'Ring', 'Square', 'Diamond', 'Cross'].includes(o.marker) ||
-        !['Shaded', 'Wireframe', 'Solid'].includes(o.mesh) ||
+        !['Shaded', 'Wireframe', 'Solid', 'Contour'].includes(o.mesh) ||
+        !['Rainbow', 'Viridis', 'Plasma', 'Ocean', 'Fire', 'Monochrome'].includes(o.contourPalette) ||
+        o.contourLineContrast < 0 ||
+        o.contourLineContrast > 100 ||
         ![12, 20, 28, 40].includes(o.resolution) ||
         o.fill < 0 ||
         o.fill > 100 ||
@@ -293,6 +300,16 @@ function pickKeys<T extends Record<string, unknown>>(template: T, source: unknow
   return out;
 }
 
+const RESERVED_SLIDER_NAMES = new Set([
+  'x', 'y', 'z', 't', 'pi', 'e', 'if',
+  'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+  'sqrt', 'abs', 'exp', 'ln', 'log', 'floor', 'ceil', 'round',
+]);
+
+export function isValidSliderName(name: string): boolean {
+  return /^[a-zA-Z]\w{0,15}$/.test(name) && !RESERVED_SLIDER_NAMES.has(name);
+}
+
 export function normalizeProjectJson(rawText: string, fallback: Project): string {
   const raw = JSON.parse(rawText) as Record<string, unknown>;
   const mode: Mode = raw?.mode === '3D' ? '3D' : raw?.mode === '2D' ? '2D' : fallback.mode;
@@ -317,9 +334,9 @@ export function normalizeProjectJson(rawText: string, fallback: Project): string
       if (!/^#[a-f0-9]{6}$/i.test(picked.color)) picked.color = base.color;
       if (picked.labelColor !== '' && !/^#[a-f0-9]{6}$/i.test(picked.labelColor)) picked.labelColor = '';
       if (!['Dot', 'Ring', 'Square', 'Diamond', 'Cross'].includes(picked.marker)) picked.marker = base.marker;
-      if (!['Shaded', 'Wireframe', 'Solid'].includes(picked.mesh)) picked.mesh = base.mesh;
+      if (!['Shaded', 'Wireframe', 'Solid', 'Contour'].includes(picked.mesh)) picked.mesh = base.mesh;
       if (!['None', 'x', 'y', 'z'].includes(picked.sliceAxis)) picked.sliceAxis = base.sliceAxis;
-      if (![12, 20, 28, 40, 56, 72].includes(picked.resolution)) picked.resolution = base.resolution;
+      if (![12, 20, 28, 40, 56, 72, 96, 128, 160, 200].includes(picked.resolution)) picked.resolution = base.resolution;
       if (!['Text', 'LaTeX', 'MathML'].includes(picked.labelMode)) picked.labelMode = base.labelMode;
       picked.label = picked.kind === 'Label';
       return picked;
@@ -331,7 +348,7 @@ export function normalizeProjectJson(rawText: string, fallback: Project): string
         : fbScene.sliders;
     const normalizedSliders: Record<string, typeof slider> = {};
     for (const [k, s] of Object.entries(rawSliders)) {
-      if (/^[abcd]$/.test(k)) {
+      if (isValidSliderName(k)) {
         normalizedSliders[k] = pickKeys(slider, s);
       }
     }

@@ -1,16 +1,133 @@
 import { useState } from 'react';
-import type { view } from '../utils/graphProject';
+import { EyeOff, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import type { Mode, view } from '../utils/graphProject';
 import type { plotFrame } from '../utils/graphAxes';
 import type { cartesianAxes } from '../utils/cartesianAxes';
 
 type Props = {
   v: typeof view;
   frame: ReturnType<typeof plotFrame>;
-  axes: ReturnType<typeof cartesianAxes>;
+  axes?: ReturnType<typeof cartesianAxes> | null;
+  mode?: Mode;
   camera: (patch: Partial<typeof view>) => void;
 };
-export default function AxisSettings({ v, frame, axes, camera }: Props) {
+export default function AxisSettings({ v, frame, axes, mode = '2D', camera }: Props) {
   const [error, setError] = useState('');
+  if (mode === '3D' || !axes) {
+    return (
+      <details className="axis-settings">
+        <summary>
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          <span>Axis ranges, ticks &amp; arrows</span>
+        </summary>
+        <div className="axis-pair">
+          <fieldset>
+            <legend>3D axes style</legend>
+            <label>
+              Arrowheads
+              <select
+                aria-label="3D axis arrowheads"
+                value={v.xArrows}
+                onChange={(e) => camera({ xArrows: e.target.value, yArrows: e.target.value })}
+              >
+                <option>None</option>
+                <option>Both</option>
+                <option>Positive</option>
+                <option>Negative</option>
+              </select>
+            </label>
+            <label className="worksheet-check">
+              <input
+                aria-label="3D tick marks"
+                type="checkbox"
+                checked={v.xMarks}
+                onChange={() => camera({ xMarks: !v.xMarks, yMarks: !v.xMarks })}
+              />
+              Tick marks
+            </label>
+            <label className="worksheet-check">
+              <input
+                aria-label="3D tick numbers"
+                type="checkbox"
+                checked={v.numbers}
+                onChange={() => camera({ numbers: !v.numbers })}
+              />
+              Numbers
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>3D range &amp; spacing</legend>
+            <label>
+              View span
+              <input
+                aria-label="3D view span"
+                type="number"
+                min="0.1"
+                max="10000"
+                step="any"
+                key={v.span}
+                defaultValue={Number(v.span.toPrecision(6))}
+                onBlur={(e) => {
+                  const n = e.target.valueAsNumber;
+                  if (Number.isFinite(n) && n >= 0.1 && n <= 10000) camera({ span: n });
+                  else e.target.value = String(v.span);
+                }}
+              />
+            </label>
+            <label>
+              Tick spacing (0 auto)
+              <input
+                aria-label="3D tick spacing"
+                type="number"
+                min="0"
+                max="10000"
+                step="any"
+                value={v.spacing}
+                onChange={(e) => {
+                  const input = e.currentTarget;
+                  if (input.validity.valid) camera({ spacing: Number(input.value) });
+                }}
+              />
+            </label>
+          </fieldset>
+        </div>
+        <label>
+          Tick length {v.tickLength}
+          <input
+            type="range"
+            min="2"
+            max="24"
+            value={v.tickLength}
+            onChange={(e) => camera({ tickLength: +e.target.value })}
+          />
+        </label>
+        <div className="graph-row">
+          <button type="button" className="graph-icon-text-btn" onClick={() => camera({ xMarks: false, yMarks: false, numbers: false })}>
+            <EyeOff size={14} aria-hidden="true" />
+            <span>Hide ticks</span>
+          </button>
+          <button
+            type="button"
+            className="graph-icon-text-btn"
+            onClick={() =>
+              camera({
+                xMarks: true,
+                yMarks: true,
+                numbers: true,
+                xArrows: 'None',
+                yArrows: 'None',
+                tickLength: 8,
+                spacing: 0,
+              })
+            }
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            <span>Reset 3D axes</span>
+          </button>
+        </div>
+      </details>
+    );
+  }
   const bounds = [
     v.x - frame.xSpan / 2,
     v.x + frame.xSpan / 2,
@@ -19,7 +136,10 @@ export default function AxisSettings({ v, frame, axes, camera }: Props) {
   ].map((n) => Number(n.toPrecision(12)));
   return (
     <details className="axis-settings">
-      <summary>Axis ranges, ticks &amp; arrows</summary>
+      <summary>
+        <SlidersHorizontal size={15} aria-hidden="true" />
+        <span>Axis ranges, ticks &amp; arrows</span>
+      </summary>
       <form
         key={bounds.join()}
         onSubmit={(e) => {

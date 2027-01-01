@@ -86,7 +86,7 @@ export function compile(
     .replace(/\{([^{}]*)\}/g, '($1)');
   const tokens =
     normalized.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z]\w*|[<>]=|[^\s]/g) ?? [];
-  if (tokens.length > 120) throw Error('Use a shorter expression.');
+  if (tokens.length > 180) throw Error('Use a shorter expression.');
   let index = 0;
   function expect(s: string) {
     if (tokens[index++] !== s) throw Error('Expected ' + s);
@@ -130,8 +130,8 @@ export function compile(
       expect(')');
       return (x, y, z) => fn(arg1(x, y, z));
     }
-    if ((t === 'x' || t === 't') && variables.includes(t)) return (x) => x;
-    if (t === 'y' && variables.includes(t)) return (_, y) => y;
+    if ((t === 'x' || t === 't' || t === 'u') && variables.includes(t)) return (x) => x;
+    if ((t === 'y' || t === 'v') && variables.includes(t)) return (_, y) => y;
     if (t === 'z' && variables.includes(t)) return (_x, _y, z = 0) => z;
     const n =
       t === 'pi' ? Math.PI : t === 'e' ? Math.E : Object.hasOwn(constants, t) ? constants[t] : Number(t);

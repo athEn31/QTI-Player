@@ -1,4 +1,6 @@
+import { Box, Grid3x3, Heading, Layers, Palette, RotateCcw, Scissors, Sliders, Type } from 'lucide-react';
 import { appearance, view, type GraphObject, type Mode } from '../utils/graphProject';
+import { CustomSelect } from './CustomSelect';
 
 export function ObjectStyle({
   obj,
@@ -21,20 +23,29 @@ export function ObjectStyle({
           {obj.kind === 'Data' && (
             <label>
               Plot style
-              <select value={obj.mesh} onChange={(e) => edit({ mesh: e.target.value })}>
-                <option value="Shaded">Points + Line</option>
-                <option value="Wireframe">Points only</option>
-                <option value="Solid">Line only</option>
-              </select>
+              <CustomSelect
+                ariaLabel="Plot style"
+                value={obj.mesh}
+                options={[
+                  { value: 'Shaded', label: 'Points + Line' },
+                  { value: 'Wireframe', label: 'Points only' },
+                  { value: 'Solid', label: 'Line only' },
+                ]}
+                onChange={(val) => edit({ mesh: val })}
+              />
             </label>
           )}
           <label>
             Marker
-            <select value={obj.marker} onChange={(e) => edit({ marker: e.target.value })}>
-              {['Dot', 'Ring', 'Square', 'Diamond', 'Cross'].map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
+            <CustomSelect
+              ariaLabel="Marker"
+              value={obj.marker}
+              options={['Dot', 'Ring', 'Square', 'Diamond', 'Cross'].map((m) => ({
+                value: m,
+                label: m,
+              }))}
+              onChange={(val) => edit({ marker: val })}
+            />
           </label>
           <label className="worksheet-check">
             <input
@@ -50,36 +61,38 @@ export function ObjectStyle({
         <>
           <label>
             Line style
-            <select
+            <CustomSelect
+              ariaLabel="Line style"
               value={!obj.dash ? 'Solid' : obj.mesh === 'Wireframe' ? 'Dotted' : 'Dashed'}
-              onChange={(e) => {
-                const val = e.target.value;
+              options={[
+                { value: 'Solid', label: 'Solid' },
+                { value: 'Dashed', label: 'Dashed' },
+                { value: 'Dotted', label: 'Dotted' },
+              ]}
+              onChange={(val) => {
                 if (val === 'Solid') edit({ dash: false, mesh: 'Shaded' });
                 else if (val === 'Dashed') edit({ dash: true, mesh: 'Shaded' });
                 else edit({ dash: true, mesh: 'Wireframe' });
               }}
-            >
-              <option value="Solid">Solid</option>
-              <option value="Dashed">Dashed</option>
-              <option value="Dotted">Dotted</option>
-            </select>
+            />
           </label>
           <label>
             Label display
-            <select
+            <CustomSelect
+              ariaLabel="Label display"
               value={obj.resolution === 12 ? 'Length' : obj.resolution === 20 ? 'Both' : 'Name'}
-              onChange={(e) => {
-                const val = e.target.value;
+              options={[
+                { value: 'Name', label: 'Name' },
+                { value: 'Length', label: 'Length' },
+                { value: 'Both', label: 'Name & Length' },
+              ]}
+              onChange={(val) => {
                 edit({
                   label: true,
                   resolution: val === 'Length' ? 12 : val === 'Both' ? 20 : 28,
                 });
               }}
-            >
-              <option value="Name">Name</option>
-              <option value="Length">Length</option>
-              <option value="Both">Name &amp; Length</option>
-            </select>
+            />
           </label>
         </>
       )}
@@ -147,51 +160,117 @@ export function ObjectStyle({
           </label>
         </>
       )}
-      {(['Plane', 'Sphere', 'Surface'].includes(obj.kind) || (mode === '3D' && obj.kind === 'Implicit')) && (
+      {(['Plane', 'Sphere', 'Surface'].includes(obj.kind) ||
+        (mode === '3D' &&
+          (obj.kind === 'Implicit' ||
+            (obj.kind === 'Parametric' &&
+              (/\b[uv]\b/.test(obj.formula) ||
+                obj.domain.split(/[,;]/).filter((s) => s.trim()).length === 4))))) && (
         <>
           <label>
-            Surface style
-            <select value={obj.mesh} onChange={(e) => edit({ mesh: e.target.value })}>
-              <option>Shaded</option>
-              <option>Wireframe</option>
-              <option>Solid</option>
-            </select>
+            <span className="graph-mini-label">
+              <Layers size={12} aria-hidden="true" />
+              Surface style
+            </span>
+            <CustomSelect
+              ariaLabel="Surface style"
+              value={obj.mesh}
+              options={['Shaded', 'Wireframe', 'Solid', 'Contour'].map((m) => ({
+                value: m,
+                label: m,
+              }))}
+              onChange={(val) => edit({ mesh: val })}
+            />
+          </label>
+          {obj.mesh === 'Contour' && (
+            <>
+              <label>
+                <span className="graph-mini-label">
+                  <Palette size={12} aria-hidden="true" />
+                  Color scheme
+                </span>
+                <CustomSelect
+                  ariaLabel="Color scheme"
+                  value={obj.contourPalette}
+                  options={['Rainbow', 'Viridis', 'Plasma', 'Ocean', 'Fire', 'Monochrome'].map((p) => ({
+                    value: p,
+                    label: p,
+                  }))}
+                  onChange={(val) => edit({ contourPalette: val })}
+                />
+              </label>
+              <label>
+                <span className="graph-mini-label">
+                  <Sliders size={12} aria-hidden="true" />
+                  Line contrast {obj.contourLineContrast}%
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={obj.contourLineContrast}
+                  onChange={(e) => edit({ contourLineContrast: +e.target.value })}
+                />
+              </label>
+            </>
+          )}
+          <label>
+            <span className="graph-label-tip">
+              Detail
+              <span
+                className="graph-tip-icon"
+                tabIndex={0}
+                aria-label="Higher detail creates smoother surfaces, but may make moving the 3D graph slower."
+                data-tip="Higher detail creates smoother surfaces, but may make moving the 3D graph slower."
+              >
+                i
+              </span>
+            </span>
+            <CustomSelect
+              ariaLabel="Detail"
+              value={String(obj.resolution)}
+              options={[12, 20, 28, 40, 56, 72, 96, 128, 160, 200].map((n) => ({
+                value: String(n),
+                label: `${n} x ${n}`,
+              }))}
+              onChange={(val) => edit({ resolution: +val })}
+            />
           </label>
           <label>
-            Detail
-            <select value={obj.resolution} onChange={(e) => edit({ resolution: +e.target.value })}>
-              {[12, 20, 28, 40, 56, 72].map((n) => (
-                <option value={n} key={n}>
-                  {n} x {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cross section
-            <select value={obj.sliceAxis} onChange={(e) => edit({ sliceAxis: e.target.value })}>
-              <option value="None">Full (none)</option>
-              <option value="x">Slice X &gt; 0</option>
-              <option value="y">Slice Y &gt; 0</option>
-              <option value="z">Slice Z &gt; 0</option>
-            </select>
-          </label>
-          <label className="worksheet-check">
-            <input
-              type="checkbox"
-              checked={obj.lighting}
-              onChange={() => edit({ lighting: !obj.lighting })}
+            <span className="graph-mini-label">
+              <Scissors size={12} aria-hidden="true" />
+              Cross section
+            </span>
+            <CustomSelect
+              ariaLabel="Cross section"
+              value={obj.sliceAxis}
+              options={[
+                { value: 'None', label: 'Full (none)' },
+                { value: 'x', label: 'Slice X > 0' },
+                { value: 'y', label: 'Slice Y > 0' },
+                { value: 'z', label: 'Slice Z > 0' },
+              ]}
+              onChange={(val) => edit({ sliceAxis: val })}
             />
-            3D lighting
           </label>
-          <label className="worksheet-check">
-            <input
-              type="checkbox"
-              checked={obj.translucent}
-              onChange={() => edit({ translucent: !obj.translucent })}
-            />
-            Translucent surface
-          </label>
+          <div className="graph-check-row graph-extra-full">
+            <label className="worksheet-check">
+              <input
+                type="checkbox"
+                checked={obj.lighting}
+                onChange={() => edit({ lighting: !obj.lighting })}
+              />
+              3D lighting
+            </label>
+            <label className="worksheet-check">
+              <input
+                type="checkbox"
+                checked={obj.translucent}
+                onChange={() => edit({ translucent: !obj.translucent })}
+              />
+              Translucent
+            </label>
+          </div>
         </>
       )}
     </div>
@@ -218,17 +297,28 @@ export function GraphSettings({
   const three = mode === '3D';
   return (
     <details className="graph-custom">
-      <summary>Graph appearance &amp; axes</summary>
-      <div className="graph-row">
+      <summary>
+        <Palette size={15} aria-hidden="true" />
+        <span>Graph appearance &amp; axes</span>
+      </summary>
+      <div className="graph-theme-pills">
         {Object.entries(themes).map(([name, { background, gridColor, axisColor, coloredAxes }]) => (
-          <button key={name} onClick={() => camera({ background, gridColor, axisColor, coloredAxes })}>
+          <button
+            key={name}
+            type="button"
+            className="graph-theme-pill"
+            onClick={() => camera({ background, gridColor, axisColor, coloredAxes })}
+          >
             <i style={{ background }} />
-            {name}
+            <span>{name}</span>
           </button>
         ))}
       </div>
-      <label>
-        Graph title
+      <label className="graph-field-label">
+        <span className="graph-label-row">
+          <Heading size={13} aria-hidden="true" />
+          Graph title
+        </span>
         <input
           type="text"
           value={v.title}
@@ -251,7 +341,7 @@ export function GraphSettings({
           </label>
         ))}
       </div>
-      <div className="graph-row">
+      <div className="graph-check-grid">
         <label className="worksheet-check">
           <input type="checkbox" checked={v.numbers} onChange={() => camera({ numbers: !v.numbers })} />
           Tick numbers
@@ -286,7 +376,7 @@ export function GraphSettings({
         <div className="graph-style">
           {(['xLabel', 'yLabel', 'zLabel'] as const).slice(0, three ? 3 : 2).map((k) => (
             <label key={k}>
-              {k[0]} label
+              {k[0].toUpperCase()} label
               <input
                 type="text"
                 maxLength={16}
@@ -298,8 +388,28 @@ export function GraphSettings({
         </div>
       )}
       <div className="graph-extra">
+        {three && (
+          <label>
+            <span className="graph-label-row">
+              <Box size={13} aria-hidden="true" />
+              3D grid style
+            </span>
+            <CustomSelect
+              ariaLabel="3D grid style"
+              value={v.grid3d}
+              options={[
+                { value: 'Plane', label: 'Plane (XY)' },
+                { value: 'Box', label: '3D Box' },
+              ]}
+              onChange={(val) => camera({ grid3d: val })}
+            />
+          </label>
+        )}
         <label>
-          Grid spacing (0 for auto)
+          <span className="graph-label-row">
+            <Grid3x3 size={13} aria-hidden="true" />
+            Grid spacing (0 = auto)
+          </span>
           <input
             type="number"
             min="0"
@@ -314,7 +424,10 @@ export function GraphSettings({
           />
         </label>
         <label>
-          Number size {v.tickSize}
+          <span className="graph-label-row">
+            <Type size={13} aria-hidden="true" />
+            Number size ({v.tickSize}px)
+          </span>
           <input
             type="range"
             min="10"
@@ -327,7 +440,10 @@ export function GraphSettings({
       <p className="worksheet-help">
         Grid interval: {Number(tick.toPrecision(8))}. Very dense grids switch to automatic spacing.
       </p>
-      <button onClick={() => camera(appearance)}>Reset appearance</button>
+      <button type="button" className="graph-reset-btn" onClick={() => camera(appearance)}>
+        <RotateCcw size={14} aria-hidden="true" />
+        <span>Reset appearance</span>
+      </button>
     </details>
   );
 }

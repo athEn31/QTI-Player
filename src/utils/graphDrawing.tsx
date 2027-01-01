@@ -80,7 +80,151 @@ function isSlicedOut(worldPts: Point[], sliceAxis: string): boolean {
   const avg = worldPts.reduce((sum, p) => sum + p[idx], 0) / worldPts.length;
   return avg > 0;
 }
-export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?: typeof typeset, findIntersections = false) {
+
+function contourBandColor(z: number, zMin: number, zMax: number, scheme = 'Rainbow'): string {
+  const span = Math.max(1e-5, zMax - zMin);
+  const t = Math.max(0, Math.min(0.9999, (z - zMin) / span));
+  const b = Math.floor(t * 16) / 15;
+  const palettes: Record<string, [number, number, number][]> = {
+    Rainbow: [
+      [107, 31, 177],
+      [28, 79, 217],
+      [8, 181, 217],
+      [33, 196, 94],
+      [250, 204, 20],
+      [250, 115, 23],
+      [219, 38, 38],
+    ],
+    Viridis: [
+      [69, 0, 84],
+      [59, 82, 140],
+      [33, 145, 140],
+      [94, 201, 98],
+      [253, 231, 37],
+    ],
+    Plasma: [
+      [13, 8, 135],
+      [126, 3, 168],
+      [204, 71, 120],
+      [248, 149, 64],
+      [240, 249, 33],
+    ],
+    Ocean: [
+      [8, 28, 74],
+      [13, 74, 140],
+      [15, 135, 186],
+      [51, 199, 204],
+      [209, 245, 250],
+    ],
+    Fire: [
+      [41, 5, 5],
+      [148, 15, 10],
+      [224, 66, 15],
+      [250, 163, 26],
+      [255, 245, 166],
+    ],
+    Monochrome: [
+      [36, 43, 56],
+      [237, 242, 250],
+    ],
+  };
+  const stops = palettes[scheme] ?? palettes.Rainbow;
+  const s = b * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(s));
+  const f = s - idx;
+  const a = stops[idx];
+  const c = stops[idx + 1];
+  const r = Math.round(a[0] + (c[0] - a[0]) * f);
+  const g = Math.round(a[1] + (c[1] - a[1]) * f);
+  const bl = Math.round(a[2] + (c[2] - a[2]) * f);
+  return `#${[r, g, bl].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Extract 3D z-level contour line segments from a list of world-space triangles.
+ */
+function pushContourSegments(
+  tris: Point[][],
+  project: (p: Point) => Point,
+  faces: { depth: number; el: ReactNode }[],
+  id: string,
+  color: string,
+  strokeWidth: number,
+  opacity: number,
+  dash: boolean,
+  levels = 14,
+) {
+  let zMin = Infinity,
+    zMax = -Infinity;
+  for (const tri of tris) {
+    for (const p of tri) {
+      if (p[2] < zMin) zMin = p[2];
+      if (p[2] > zMax) zMax = p[2];
+    }
+  }
+  if (!Number.isFinite(zMin) || !Number.isFinite(zMax) || zMax - zMin < 1e-8) return;
+
+  const step = (zMax - zMin) / levels;
+  let segIdx = 0;
+
+  for (let k = 0; k < levels; k++) {
+    const level = zMin + (k + 0.5) * step;
+    for (const tri of tris) {
+      const [a, b, c] = tri;
+      const za = a[2] - level,
+        zb = b[2] - level,
+        zc = c[2] - level;
+      if ((za < 0 && zb < 0 && zc < 0) || (za > 0 && zb > 0 && zc > 0)) continue;
+
+      const pts: Point[] = [];
+      const edges: [Point, Point, number, number][] = [
+        [a, b, za, zb],
+        [b, c, zb, zc],
+        [c, a, zc, za],
+      ];
+      for (const [p1, p2, d1, d2] of edges) {
+        if ((d1 < 0 && d2 >= 0) || (d1 >= 0 && d2 < 0)) {
+          const t = Math.abs(d2 - d1) < 1e-12 ? 0.5 : -d1 / (d2 - d1);
+          pts.push([
+            p1[0] + t * (p2[0] - p1[0]),
+            p1[1] + t * (p2[1] - p1[1]),
+            p1[2] + t * (p2[2] - p1[2]),
+          ]);
+        }
+      }
+      if (pts.length >= 2) {
+        const pa = project(pts[0]),
+          pb = project(pts[1]);
+        if (!valid(pa) || !valid(pb)) continue;
+        faces.push({
+          depth: (pa[2] + pb[2]) / 2 + 0.01,
+          el: (
+            <path
+              key={`${id}-cnt-${segIdx++}`}
+              data-object={id}
+              d={path([pa, pb])}
+              fill="none"
+              stroke={color}
+              strokeWidth={strokeWidth}
+              strokeOpacity={opacity}
+              strokeLinecap="round"
+              strokeDasharray={dash ? '4 4' : undefined}
+            />
+          ),
+        });
+      }
+    }
+  }
+}
+export function draw(
+  scene: Scene,
+  mode: Mode,
+  width = 800,
+  height = 600,
+  math?: typeof typeset,
+  findIntersections = false,
+  skip3DMeshes = false,
+) {
   const { view: v, objects, sliders } = scene;
   const constants = Object.fromEntries(Object.entries(sliders).map(([k, s]) => [k, s.value]));
   const three = mode === '3D';
@@ -107,7 +251,139 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
     three && v.coloredAxes ? ['#b43342', '#067956', '#2259a9'] : [v.axisColor, v.axisColor, v.axisColor];
   const size = v.span * 0.34;
   const origin = project([0, 0]);
-  if (three)
+  if (three && v.grid3d === 'Box') {
+    const boxSize = v.span * 0.24;
+    const boxZ = boxSize * 0.72;
+    const xBack = project([-boxSize, 0, 0])[2] <= project([boxSize, 0, 0])[2] ? -boxSize : boxSize;
+    const yBack = project([0, -boxSize, 0])[2] <= project([0, boxSize, 0])[2] ? -boxSize : boxSize;
+    const zBack = project([0, 0, -boxZ])[2] <= project([0, 0, boxZ])[2] ? -boxZ : boxZ;
+    const xFront = -xBack;
+    const yFront = -yBack;
+    const zFront = -zBack;
+
+    if (v.grid) {
+      for (let i = Math.ceil(-boxSize / tick); i <= boxSize / tick; i++) {
+        const n = i * tick;
+        // Back floor/ceiling (z = zBack)
+        grid.push(
+          <path key={'bxz' + i} d={path([project([n, -boxSize, zBack]), project([n, boxSize, zBack])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+          <path key={'byz' + i} d={path([project([-boxSize, n, zBack]), project([boxSize, n, zBack])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+        );
+        // Back X wall (x = xBack)
+        grid.push(
+          <path key={'bxy' + i} d={path([project([xBack, n, -boxZ]), project([xBack, n, boxZ])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+        );
+        // Back Y wall (y = yBack)
+        grid.push(
+          <path key={'byx' + i} d={path([project([n, yBack, -boxZ]), project([n, yBack, boxZ])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+        );
+      }
+      for (let i = Math.ceil(-boxZ / tick); i <= boxZ / tick; i++) {
+        const nz = i * tick;
+        grid.push(
+          <path key={'bxw' + i} d={path([project([xBack, -boxSize, nz]), project([xBack, boxSize, nz])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+          <path key={'byw' + i} d={path([project([-boxSize, yBack, nz]), project([boxSize, yBack, nz])])} stroke={v.gridColor} strokeOpacity="0.55" />,
+        );
+      }
+      // Outer edges of ONLY the 3 back faces (no user-facing front plane)
+      const cageEdges: Array<[Point, Point]> = [
+        [[-boxSize, -boxSize, zBack], [boxSize, -boxSize, zBack]],
+        [[boxSize, -boxSize, zBack], [boxSize, boxSize, zBack]],
+        [[boxSize, boxSize, zBack], [-boxSize, boxSize, zBack]],
+        [[-boxSize, boxSize, zBack], [-boxSize, -boxSize, zBack]],
+        [[xBack, yBack, -boxZ], [xBack, yBack, boxZ]],
+        [[xBack, yFront, -boxZ], [xBack, yFront, boxZ]],
+        [[xFront, yBack, -boxZ], [xFront, yBack, boxZ]],
+        [[xBack, yBack, zFront], [xBack, yFront, zFront]],
+        [[xBack, yBack, zFront], [xFront, yBack, zFront]],
+      ];
+      cageEdges.forEach(([p0, p1], idx) => {
+        grid.push(
+          <path key={'cage' + idx} d={path([project(p0), project(p1)])} stroke={v.gridColor} strokeWidth="1.2" strokeOpacity="0.85" />,
+        );
+      });
+    }
+
+    if (v.axes) {
+      const zEdgeX = project([xFront, yBack, 0])[0] >= project([xBack, yFront, 0])[0] ? xFront : xBack;
+      const zEdgeY = zEdgeX === xFront ? yBack : yFront;
+      const boxAxes: Array<{ axis: 0 | 1 | 2; start: Point; end: Point; labelPos: Point; tickOffset: [number, number] }> = [
+        { axis: 0, start: [-boxSize, yFront, zBack], end: [boxSize, yFront, zBack], labelPos: [0, yFront + (yFront > 0 ? 0.16 * boxSize : -0.16 * boxSize), zBack], tickOffset: [0, 14] },
+        { axis: 1, start: [xFront, -boxSize, zBack], end: [xFront, boxSize, zBack], labelPos: [xFront + (xFront > 0 ? 0.16 * boxSize : -0.16 * boxSize), 0, zBack], tickOffset: [0, 14] },
+        { axis: 2, start: [zEdgeX, zEdgeY, -boxZ], end: [zEdgeX, zEdgeY, boxZ], labelPos: [zEdgeX, zEdgeY, boxZ + 0.14 * boxZ], tickOffset: [12, 4] },
+      ];
+      for (const item of boxAxes) {
+        const { axis, start, end, tickOffset } = item;
+        const color = axisColors[axis];
+        const pStart = project(start);
+        const pEnd = project(end);
+        grid.push(<path key={'baxis' + axis} d={path([pStart, pEnd])} stroke={color} strokeWidth="1.6" />);
+        const dx = pEnd[0] - pStart[0];
+        const dy = pEnd[1] - pStart[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const nx = -uy;
+        const ny = ux;
+        const arrowChoice = axis === 1 ? (v.yArrows !== 'None' ? v.yArrows : v.xArrows) : v.xArrows;
+        const drawTip = (tip: number[], dirX: number, dirY: number, suffix: string) => {
+          const bx = tip[0] - dirX * 9;
+          const by = tip[1] - dirY * 9;
+          grid.push(
+            <polygon
+              key={`barrow${axis}${suffix}`}
+              points={`${tip[0]},${tip[1]} ${bx + (-dirY) * 5},${by + dirX * 5} ${bx - (-dirY) * 5},${by - dirX * 5}`}
+              fill={color}
+            />,
+          );
+        };
+        if (arrowChoice === 'Both' || arrowChoice === 'Positive') drawTip(pEnd, ux, uy, 'p');
+        if (arrowChoice === 'Both' || arrowChoice === 'Negative') drawTip(pStart, -ux, -uy, 'n');
+        if (v.names) {
+          const lp = project(item.labelPos);
+          ticks.push(
+            <text key={'bname' + axis} x={lp[0]} y={lp[1]} textAnchor="middle" fill={color} fontWeight="bold">
+              {[v.xLabel, v.yLabel, v.zLabel][axis]}
+            </text>,
+          );
+        }
+        const showMarks = axis === 1 ? v.yMarks : v.xMarks;
+        const halfMark = Math.max(2, v.tickLength / 2);
+        const limit = axis === 2 ? boxZ : boxSize;
+        for (let i = Math.ceil(-limit / tick); i <= limit / tick; i++) {
+          if (i % Math.ceil((3 * v.tickSize) / (tick * scale)) || i % 2) continue;
+          const val = i * tick;
+          const pt: Point =
+            axis === 0 ? [val, yFront, zBack] : axis === 1 ? [xFront, val, zBack] : [zEdgeX, zEdgeY, val];
+          const [mx, my] = project(pt);
+          if (showMarks) {
+            grid.push(
+              <path
+                key={`bmark${axis}_${i}`}
+                d={`M${mx - nx * halfMark} ${my - ny * halfMark}L${mx + nx * halfMark} ${my + ny * halfMark}`}
+                stroke={color}
+                strokeWidth="1.2"
+              />,
+            );
+          }
+          if (v.numbers) {
+            ticks.push(
+              <text
+                key={`btick${axis}_${i}`}
+                x={mx + (axis === 2 ? tickOffset[0] : 0)}
+                y={my + tickOffset[1]}
+                textAnchor={axis === 2 ? 'start' : 'middle'}
+                fill={color}
+                fontSize={v.tickSize}
+              >
+                {Number(val.toPrecision(8))}
+              </text>,
+            );
+          }
+        }
+      }
+    }
+  } else if (three)
     for (let axis = 0; axis < 3; axis++) {
       const center = 0;
       function pos(n: number, offset = 0) {
@@ -128,11 +404,55 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
         }
       }
       if (!v.axes) continue;
+      const start = pos(center - size);
       const end = pos(center + size);
       if (three && Math.hypot(end[0] - origin[0], end[1] - origin[1]) < 40) continue;
       grid.push(
-        <path key={'axis' + axis} d={path([pos(center - size), end])} stroke={color} strokeWidth="1.6" />,
+        <path key={'axis' + axis} d={path([start, end])} stroke={color} strokeWidth="1.6" />,
       );
+      const dx = end[0] - start[0];
+      const dy = end[1] - start[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const arrowChoice = axis === 1 ? (v.yArrows !== 'None' ? v.yArrows : v.xArrows) : v.xArrows;
+      const drawArrowTip = (tip: number[], dirX: number, dirY: number, keySuffix: string) => {
+        const aw = 5;
+        const al = 9;
+        const bx = tip[0] - dirX * al;
+        const by = tip[1] - dirY * al;
+        grid.push(
+          <polygon
+            key={`arrow${axis}${keySuffix}`}
+            points={`${tip[0]},${tip[1]} ${bx + (-dirY) * aw},${by + dirX * aw} ${bx - (-dirY) * aw},${by - dirX * aw}`}
+            fill={color}
+          />,
+        );
+      };
+      if (arrowChoice === 'Both' || arrowChoice === 'Positive') {
+        drawArrowTip(end, ux, uy, 'pos');
+      }
+      if (arrowChoice === 'Both' || arrowChoice === 'Negative') {
+        drawArrowTip(start, -ux, -uy, 'neg');
+      }
+      const showMarks = axis === 1 ? v.yMarks : v.xMarks;
+      if (showMarks) {
+        const halfMark = Math.max(2, v.tickLength / 2);
+        for (let i = Math.ceil((center - size) / tick); i <= (center + size) / tick; i++) {
+          if (!i || i % Math.ceil((3 * v.tickSize) / (tick * scale)) || (three && i % 2)) continue;
+          const [mx, my] = pos(i * tick);
+          grid.push(
+            <path
+              key={`mark${axis}_${i}`}
+              d={`M${mx - nx * halfMark} ${my - ny * halfMark}L${mx + nx * halfMark} ${my + ny * halfMark}`}
+              stroke={color}
+              strokeWidth="1.2"
+            />,
+          );
+        }
+      }
       if (v.names) {
         const x = end[0] + 5,
           y = end[1] - 5;
@@ -462,36 +782,68 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
               : (() => {
                   throw Error('Enter 2 bounds (min, max) or 6 bounds (xMin, xMax, yMin, yMax, zMin, zMax).');
                 })();
-        const cacheKey = `${formula}|${bounds.join(',')}|${o.resolution}|${JSON.stringify(constants)}`;
-        const tris = extractImplicit3DMesh((x, y, z) => f(x, y, z), bounds, o.resolution, cacheKey);
-        const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
-        for (let i = 0; i < tris.length; i++) {
-          const tri = tris[i];
-          if (isSlicedOut(tri, o.sliceAxis)) continue;
-          const proj = tri.map(project);
-          if (!proj.every(valid)) continue;
-          label ??= proj[0];
-          if (!o.visible) continue;
-          const depth = (proj[0][2] + proj[1][2] + proj[2][2]) / 3;
-          const fillCol = shadeFaceColor(color, proj, scale, o.lighting);
-          const strokeCol = o.mesh === 'Solid' && o.lighting ? fillCol : color;
-          faces.push({
-            depth,
-            el: (
-              <path
-                key={o.id + '-imp-' + i}
-                data-object={o.id}
-                d={path(proj) + 'Z'}
-                fill={fillCol}
-                fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
-                opacity={faceOpacity}
-                stroke={strokeCol}
-                strokeWidth={o.mesh === 'Solid' ? 0.65 : width * 0.18}
-                strokeLinejoin="round"
-                strokeDasharray={o.dash ? '3 3' : undefined}
-              />
-            ),
-          });
+        if (skip3DMeshes) {
+          label = project([0, 0, 0]);
+        } else {
+          const cacheKey = `${formula}|${bounds.join(',')}|${o.resolution}|${JSON.stringify(constants)}`;
+          const tris = extractImplicit3DMesh((x, y, z) => f(x, y, z), bounds, o.resolution, cacheKey);
+          const isContour = o.mesh === 'Contour';
+          const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
+          const contourTris: Point[][] = [];
+          let impZMin = Infinity;
+          let impZMax = -Infinity;
+          if (isContour) {
+            for (const tri of tris) {
+              for (const pt of tri) {
+                const zVal = pt[2] ?? 0;
+                if (zVal < impZMin) impZMin = zVal;
+                if (zVal > impZMax) impZMax = zVal;
+              }
+            }
+          }
+          for (let i = 0; i < tris.length; i++) {
+            const tri = tris[i];
+            if (isSlicedOut(tri, o.sliceAxis)) continue;
+            if (isContour) contourTris.push(tri);
+            const proj = tri.map(project);
+            if (!proj.every(valid)) continue;
+            label ??= proj[0];
+            if (!o.visible) continue;
+            const depth = (proj[0][2] + proj[1][2] + proj[2][2]) / 3;
+            const avgZ = ((tri[0][2] ?? 0) + (tri[1][2] ?? 0) + (tri[2][2] ?? 0)) / 3;
+            const baseCol = isContour ? contourBandColor(avgZ, impZMin, impZMax, o.contourPalette) : color;
+            const fillCol = shadeFaceColor(baseCol, proj, scale, o.lighting);
+            const strokeCol = (o.mesh === 'Solid' || isContour) && o.lighting ? fillCol : baseCol;
+            faces.push({
+              depth,
+              el: (
+                <path
+                  key={o.id + '-imp-' + i}
+                  data-object={o.id}
+                  d={path(proj) + 'Z'}
+                  fill={fillCol}
+                  fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
+                  opacity={faceOpacity}
+                  stroke={isContour ? fillCol : strokeCol}
+                  strokeWidth={o.mesh === 'Solid' || isContour ? 0.65 : width * 0.18}
+                  strokeLinejoin="round"
+                  strokeDasharray={o.dash ? '3 3' : undefined}
+                />
+              ),
+            });
+          }
+          if (isContour && o.visible && contourTris.length > 0 && o.contourLineContrast > 0) {
+            pushContourSegments(
+              contourTris,
+              project,
+              faces,
+              o.id,
+              '#1f242e',
+              Math.max(0.9, width * 0.35),
+              (o.opacity / 100) * (o.contourLineContrast / 100),
+              o.dash,
+            );
+          }
         }
       } else {
         const result = contour(
@@ -601,7 +953,11 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
           </>
         );
       }
-    } else if (kind === 'Function' || kind === 'Polar' || kind === 'Parametric') {
+    } else if (
+      kind === 'Function' ||
+      kind === 'Polar' ||
+      (kind === 'Parametric' && !(three && (/\b[uv]\b/.test(formula) || o.domain.split(/[,;]/).filter((s) => s.trim()).length === 4)))
+    ) {
       const sample = curve(o, constants, dim, customFns);
       const explicit = kind === 'Function';
       const bounds = o.domain.trim() ? values(o.domain) : explicit ? [-Infinity, Infinity] : [0, 2 * Math.PI];
@@ -627,9 +983,28 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
         prev = p;
       }
       body = <path d={d} />;
-    } else if (kind === 'Surface' || kind === 'Plane' || kind === 'Sphere') {
+    } else if (kind === 'Surface' || kind === 'Plane' || kind === 'Sphere' || (three && kind === 'Parametric')) {
       let sample: (u: number, t: number) => Point;
-      if (kind === 'Surface') {
+      if (kind === 'Parametric') {
+        const parts = formula
+          .split(';')
+          .map((s) => s.trim().replace(/^\s*[xyz]\s*=/i, ''))
+          .filter(Boolean);
+        if (parts.length !== 3) throw Error('Enter 3 expressions: x(u,v); y(u,v); z(u,v).');
+        const fx = compile(parts[0], constants, 'uv', customFns);
+        const fy = compile(parts[1], constants, 'uv', customFns);
+        const fz = compile(parts[2], constants, 'uv', customFns);
+        const bounds = o.domain.trim() ? values(o.domain) : [0, 2 * Math.PI, -1, 1];
+        if (bounds.length !== 4 || !(bounds[0] < bounds[1] && bounds[2] < bounds[3])) {
+          throw Error('Enter 4 bounds: uMin, uMax, vMin, vMax.');
+        }
+        const [u0, u1, v0, v1] = bounds;
+        sample = (s, t) => {
+          const u = u0 + s * (u1 - u0),
+            v = v0 + t * (v1 - v0);
+          return [fx(u, v), fy(u, v), fz(u, v)];
+        };
+      } else if (kind === 'Surface') {
         const f = compile(
           formula.replace(/^\s*(?:z|[a-zA-Z]\w*\s*\(\s*x\s*,\s*y\s*\))\s*=/, ''),
           constants,
@@ -668,46 +1043,82 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
           };
         }
       }
-      const n = o.resolution;
-      const worldMesh = Array.from({ length: n + 1 }, (_, i) =>
-        Array.from({ length: n + 1 }, (_, j) => sample(i / n, j / n)),
-      );
-      const mesh = worldMesh.map((row) => row.map(project));
-      const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) {
-          const wQuad = [
-            worldMesh[i][j],
-            worldMesh[i + 1][j],
-            worldMesh[i + 1][j + 1],
-            worldMesh[i][j + 1],
-          ];
-          if (isSlicedOut(wQuad, o.sliceAxis)) continue;
-          const quad = [mesh[i][j], mesh[i + 1][j], mesh[i + 1][j + 1], mesh[i][j + 1]];
-          if (!quad.every(valid) || quad.some((p) => Math.abs(p[1] - quad[0][1]) > H)) continue;
-          label ??= quad[0];
-          if (!o.visible) continue;
-          const depth = quad.reduce((sum, p) => sum + p[2], 0) / 4;
-          const fillCol = shadeFaceColor(color, quad, scale, o.lighting);
-          const strokeCol = o.mesh === 'Solid' && o.lighting ? fillCol : color;
-          faces.push({
-            depth,
-            el: (
-              <path
-                key={o.id + '-' + i + '-' + j}
-                data-object={o.id}
-                d={path(quad) + 'Z'}
-                fill={fillCol}
-                fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
-                opacity={faceOpacity}
-                stroke={strokeCol}
-                strokeWidth={o.mesh === 'Solid' ? 0.65 : width * 0.22}
-                strokeLinejoin="round"
-                strokeDasharray={o.dash ? '3 3' : undefined}
-              />
-            ),
-          });
+      if (skip3DMeshes) {
+        label = project([0, 0, 0]);
+      } else {
+        const n = o.resolution;
+        const worldMesh = Array.from({ length: n + 1 }, (_, i) =>
+          Array.from({ length: n + 1 }, (_, j) => sample(i / n, j / n)),
+        );
+        const mesh = worldMesh.map((row) => row.map(project));
+        const isContour = o.mesh === 'Contour';
+        const faceOpacity = (o.opacity / 100) * (o.translucent ? 0.62 : 1);
+        const contourTris: Point[][] = [];
+        let surfZMin = Infinity;
+        let surfZMax = -Infinity;
+        if (isContour) {
+          for (const row of worldMesh) {
+            for (const pt of row) {
+              const zVal = pt[2] ?? 0;
+              if (Number.isFinite(zVal)) {
+                if (zVal < surfZMin) surfZMin = zVal;
+                if (zVal > surfZMax) surfZMax = zVal;
+              }
+            }
+          }
         }
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < n; j++) {
+            const wQuad = [
+              worldMesh[i][j],
+              worldMesh[i + 1][j],
+              worldMesh[i + 1][j + 1],
+              worldMesh[i][j + 1],
+            ];
+            if (isSlicedOut(wQuad, o.sliceAxis)) continue;
+            if (isContour) {
+              contourTris.push([wQuad[0], wQuad[1], wQuad[2]], [wQuad[0], wQuad[2], wQuad[3]]);
+            }
+            const quad = [mesh[i][j], mesh[i + 1][j], mesh[i + 1][j + 1], mesh[i][j + 1]];
+            if (!quad.every(valid) || quad.some((p) => Math.abs(p[1] - quad[0][1]) > H)) continue;
+            label ??= quad[0];
+            if (!o.visible) continue;
+            const depth = quad.reduce((sum, p) => sum + p[2], 0) / 4;
+            const avgZ = wQuad.reduce((sum, p) => sum + (p[2] ?? 0), 0) / 4;
+            const baseCol = isContour ? contourBandColor(avgZ, surfZMin, surfZMax, o.contourPalette) : color;
+            const fillCol = shadeFaceColor(baseCol, quad, scale, o.lighting);
+            const strokeCol = (o.mesh === 'Solid' || isContour) && o.lighting ? fillCol : baseCol;
+            faces.push({
+              depth,
+              el: (
+                <path
+                  key={o.id + '-' + i + '-' + j}
+                  data-object={o.id}
+                  d={path(quad) + 'Z'}
+                  fill={fillCol}
+                  fillOpacity={o.mesh === 'Wireframe' ? 0 : 1}
+                  opacity={faceOpacity}
+                  stroke={isContour ? fillCol : strokeCol}
+                  strokeWidth={o.mesh === 'Solid' || isContour ? 0.65 : width * 0.22}
+                  strokeLinejoin="round"
+                  strokeDasharray={o.dash ? '3 3' : undefined}
+                />
+              ),
+            });
+          }
+        if (isContour && o.visible && contourTris.length > 0 && o.contourLineContrast > 0) {
+          pushContourSegments(
+            contourTris,
+            project,
+            faces,
+            o.id,
+            '#1f242e',
+            Math.max(0.9, width * 0.35),
+            (o.opacity / 100) * (o.contourLineContrast / 100),
+            o.dash,
+          );
+        }
+      }
     } else {
       let a: number[];
       if (kind === 'Midpoint') {
@@ -1011,7 +1422,7 @@ export function draw(scene: Scene, mode: Mode, width = 800, height = 600, math?:
     tick: axes?.xGrid ?? tick,
     content: (
       <>
-        <rect data-paper="" width={W} height={H} fill={v.background} />
+        <rect data-paper="" width={W} height={H} fill={three && skip3DMeshes ? 'none' : v.background} />
         {pad ? (
           <svg
             x={pad}

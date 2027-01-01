@@ -221,6 +221,27 @@ const TOOL_ICON_MAP: Record<string, LucideIcon> = {
   'Region boundary': SquareDashed,
   'Area between curves': Blend,
 
+  // 3D Tools
+  'Midpoint (3D)': GitCommitHorizontal,
+  'Line-Plane intersection': Crosshair,
+  'Line-Sphere intersection': CircleDot,
+  'Project point to plane': ArrowDownRight,
+  'Segment (3D)': ArrowRight,
+  'Line (3D)': Axis3d,
+  'Vector (3D)': ArrowUpRight,
+  'Cross product': GitFork,
+  'Plane through 3 points': Layers,
+  'Perpendicular line to plane': AlignHorizontalSpaceAround,
+  'Tangent plane': Compass,
+  'Sphere (center & point)': Globe,
+  Torus: Disc,
+  Cone: Triangle,
+  Cylinder: Box,
+  'Distance (3D)': Expand,
+  'Point-to-plane distance': Focus,
+  'Angle (3D vectors)': DraftingCompass,
+  'Volume under surface': Calculator,
+
   // Advanced
   'Polygon clipping': Scissors,
   'Voronoi diagram': LayoutGrid,

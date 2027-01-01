@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { WebGL3DRenderer } from '../utils/webgl3d';
 import {
   createObject,
   initialProject,
+  isValidSliderName,
   kinds,
   normalizeProjectJson,
   objectLimit,
@@ -37,6 +40,24 @@ import { FeedbackModal } from '../components/FeedbackModal';
 import { shouldTriggerFeedback } from '../utils/feedbackPrompt';
 import { CustomSelect } from '../components/CustomSelect';
 import { ToolIcon } from '../components/ToolIcon';
+import { TOOL_CATEGORIES_3D, TOOLS_3D, type Tool3D } from '../utils/tools3d';
+import { MathKeyboard, type GraphPreset } from '../components/MathKeyboard';
+import {
+  ArrowDown,
+  ArrowUp,
+  Blend,
+  Copy,
+  Download,
+  Eye,
+  FunctionSquare,
+  Keyboard,
+  Maximize2,
+  Minus,
+  Palette,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import './WorksheetExportPage.css';
 import './GraphStudioPage.css';
 
@@ -124,6 +145,146 @@ export default function GraphStudioPage() {
   const [width, setWidth] = useState(1600);
   const [white, setWhite] = useState(true);
   const svg = useRef<SVGSVGElement>(null);
+  const graphPane = useRef<HTMLElement>(null);
+  const glCanvas = useRef<HTMLCanvasElement>(null);
+  const glRenderer = useRef<WebGL3DRenderer | null>(null);
+  const [webglReady, setWebglReady] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [dirtySliders, setDirtySliders] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(document.fullscreenElement === graphPane.current);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  function toggleFullscreen() {
+    const el = graphPane.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void el.requestFullscreen?.().catch(() => {});
+    }
+  }
+  const [mathKbOpen, setMathKbOpen] = useState(false);
+  const [mathKbTargetLabel, setMathKbTargetLabel] = useState('');
+  const activeMathTargetRef = useRef<{
+    el: HTMLInputElement | null;
+    getValue: () => string;
+    setValue: (next: string) => void;
+  } | null>(null);
+
+  function bindMathTarget(
+    el: HTMLInputElement | null,
+    label: string,
+    getValue: () => string,
+    setValue: (next: string) => void,
+  ) {
+    activeMathTargetRef.current = { el, getValue, setValue };
+    setMathKbTargetLabel(label);
+  }
+
+  function openMathKeyboardFor(
+    inputId: string,
+    label: string,
+    getValue: () => string,
+    setValue: (next: string) => void,
+  ) {
+    const el = document.getElementById(inputId) as HTMLInputElement | null;
+    bindMathTarget(el, label, getValue, setValue);
+    setMathKbOpen(true);
+    requestAnimationFrame(() => el?.focus());
+  }
+
+  function insertIntoMathTarget(text: string, cursorOffset = 0) {
+    const target = activeMathTargetRef.current;
+    if (!target) return;
+    const el = target.el;
+    const current = target.getValue();
+    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : current.length;
+    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+    const next = current.slice(0, start) + text + current.slice(end);
+    target.setValue(next);
+    const nextPos = Math.max(0, start + text.length + cursorOffset);
+    requestAnimationFrame(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  }
+
+  function backspaceMathTarget() {
+    const target = activeMathTargetRef.current;
+    if (!target) return;
+    const el = target.el;
+    const current = target.getValue();
+    const start = el && typeof el.selectionStart === 'number' ? el.selectionStart : current.length;
+    const end = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+    let next = current;
+    let nextPos = start;
+    if (start !== end) {
+      next = current.slice(0, start) + current.slice(end);
+      nextPos = start;
+    } else if (start > 0) {
+      next = current.slice(0, start - 1) + current.slice(start);
+      nextPos = start - 1;
+    }
+    target.setValue(next);
+    requestAnimationFrame(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  }
+
+  function moveMathCursor(delta: number) {
+    const target = activeMathTargetRef.current;
+    if (!target?.el) return;
+    const el = target.el;
+    const pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    const nextPos = Math.max(0, Math.min(el.value.length, pos + delta));
+    el.focus();
+    el.setSelectionRange(nextPos, nextPos);
+  }
+
+  function clearMathTarget() {
+    const target = activeMathTargetRef.current;
+    if (!target) return;
+    target.setValue('');
+    requestAnimationFrame(() => {
+      if (target.el) {
+        target.el.focus();
+        target.el.setSelectionRange(0, 0);
+      }
+    });
+  }
+
+  function handleLoadPreset(preset: GraphPreset) {
+    const presetObjects = preset.objects.map((item, idx) => {
+      const created = createObject(item.kind, preset.mode, idx);
+      created.name = item.name;
+      created.formula = item.formula;
+      if (item.domain !== undefined) created.domain = item.domain;
+      if (item.color) created.color = item.color;
+      return created;
+    });
+    commit({
+      ...project,
+      mode: preset.mode,
+      [preset.mode]: {
+        ...project[preset.mode],
+        objects: presetObjects,
+        view: { ...view },
+      },
+    });
+    const firstId = presetObjects[0]?.id ?? '';
+    select(firstId);
+    setEditing(firstId || null);
+  }
   const file = useRef<HTMLInputElement>(null);
   const past = useRef<Project[]>([]),
     future = useRef<Project[]>([]);
@@ -275,6 +436,7 @@ export default function GraphStudioPage() {
     };
   }, [settingsOpen, objectOpen, editing]);
   const [intersectMode, setIntersectMode] = useState(false);
+  const useWebGL3D = mode === '3D' && webglReady && !replay && !exporting;
   const {
     content,
     errors,
@@ -291,10 +453,45 @@ export default function GraphStudioPage() {
     geometryObjects,
     descriptions,
   } = useMemo(
-    () => draw(scene, mode, canvas.width, canvas.height, math?.typeset, intersectMode || v.snapGeometry),
-    [scene, mode, canvas, math, intersectMode, v.snapGeometry],
+    () =>
+      draw(
+        scene,
+        mode,
+        canvas.width,
+        canvas.height,
+        math?.typeset,
+        intersectMode || v.snapGeometry,
+        useWebGL3D,
+      ),
+    [scene, mode, canvas, math, intersectMode, v.snapGeometry, useWebGL3D],
   );
+
+  useEffect(() => {
+    const el = glCanvas.current;
+    if (!el || mode !== '3D' || replay) {
+      setWebglReady(false);
+      return;
+    }
+    try {
+      const renderer = new WebGL3DRenderer(el);
+      glRenderer.current = renderer;
+      setWebglReady(true);
+      return () => {
+        renderer.dispose();
+        if (glRenderer.current === renderer) glRenderer.current = null;
+        setWebglReady(false);
+      };
+    } catch {
+      setWebglReady(false);
+    }
+  }, [mode, replay]);
+
+  useEffect(() => {
+    if (!useWebGL3D || !glRenderer.current) return;
+    glRenderer.current.render(scene, frame.W, frame.H, plotScale, scaleY);
+  }, [useWebGL3D, scene, frame.W, frame.H, plotScale, scaleY]);
   const [construction, setConstruction] = useState<Definition>();
+  const [tool3D, setTool3D] = useState<{ tool: Tool3D; inputs: string[]; params: string[] } | null>(null);
   const [freePointMode, setFreePointMode] = useState(false);
   const [constructionError, setConstructionError] = useState('');
   const editedConstruction = definitionFor(obj);
@@ -900,7 +1097,7 @@ export default function GraphStudioPage() {
     const preview = replay.frames[replay.step];
     return draw(preview[preview.mode], preview.mode, canvas.width, canvas.height, math?.typeset);
   }, [replay, canvas, math]);
-  const nextSlider = 'abcd'.split('').find((k) => !sliders[k]);
+  const nextSlider = 'abcdklmnpqrsuw'.split('').find((k) => !sliders[k]);
   const isPlot =
     obj &&
     (['Function', 'Surface', 'Polar', 'Parametric'].includes(obj.kind) ||
@@ -1229,7 +1426,10 @@ export default function GraphStudioPage() {
                 tabIndex={-1}
               >
                 <div className="worksheet-section-bar">
-                  <h2>{obj.kind} settings</h2>
+                  <h2>
+                    <SlidersHorizontal size={15} aria-hidden="true" />
+                    <span>{obj.kind} settings</span>
+                  </h2>
                   <button
                     aria-label="Close object settings"
                     onClick={() => {
@@ -1241,48 +1441,89 @@ export default function GraphStudioPage() {
                   </button>
                 </div>
                 <fieldset disabled={obj.locked}>
-                  <label htmlFor="graph-name">Name</label>
-                  <input
-                    id="graph-name"
-                    type="text"
-                    maxLength={60}
-                    value={obj.name}
-                    onChange={(e) => edit({ name: e.target.value })}
-                  />
+                  <div className="graph-field">
+                    <label htmlFor="graph-name">
+                      <Tag size={12} aria-hidden="true" />
+                      <span>Name</span>
+                    </label>
+                    <input
+                      id="graph-name"
+                      type="text"
+                      maxLength={60}
+                      value={obj.name}
+                      onChange={(e) => edit({ name: e.target.value })}
+                    />
+                  </div>
                   {editedConstruction && (
                     <GeometryToolForm definition={editedConstruction} objects={objects} resolve={geometry.read}
                       exclude={dependentIds(obj.id, objects)} update={(definition) => edit({ formula: JSON.stringify(definition) })} />
                   )}
                   {obj.kind !== 'Label' && obj.kind !== 'Construction' && (
                     <>
-                      <label htmlFor="graph-formula">
-                        {obj?.kind === 'Polar'
-                          ? 'r(t) ='
-                          : obj?.kind === 'Parametric'
-                            ? mode === '2D'
-                              ? 'x(t); y(t)'
-                              : 'x(t); y(t); z(t)'
-                            : isPlot
-                              ? mode === '2D'
-                                ? 'y ='
-                                : 'z ='
-                              : templates[obj.kind][1] +
-                                (obj.kind === 'Point' ||
-                                  obj.kind === 'Dependent Point' ||
-                                  ['Line', 'Segment', 'Vector'].includes(obj.kind)
+                      <div className="graph-field">
+                        <label htmlFor="graph-formula">
+                          <FunctionSquare size={12} aria-hidden="true" />
+                          <span>
+                            {obj?.kind === 'Polar'
+                              ? 'r(t) ='
+                              : obj?.kind === 'Implicit'
+                                ? mode === '3D'
+                                  ? 'Equation (x, y, z)'
+                                  : 'Equation (x, y)'
+                                : obj?.kind === 'Parametric'
                                   ? mode === '2D'
-                                    ? ' (x, y)'
-                                    : ' (x, y, z)'
-                                  : '')}
-                      </label>
-                      <input
-                        type="text"
-                        id="graph-formula"
-                        spellCheck={false}
-                        maxLength={obj.kind === 'Data' ? 2000 : 256}
-                        value={obj.formula}
-                        onChange={(e) => edit({ formula: e.target.value })}
-                      />
+                                    ? 'x(t); y(t)'
+                                    : 'x(t); y(t); z(t) or x(u,v); y(u,v); z(u,v)'
+                                  : isPlot
+                                    ? mode === '2D'
+                                      ? 'y ='
+                                      : 'z ='
+                                  : templates[obj.kind][1] +
+                                    (obj.kind === 'Point' ||
+                                      obj.kind === 'Dependent Point' ||
+                                      ['Line', 'Segment', 'Vector'].includes(obj.kind)
+                                      ? mode === '2D'
+                                        ? ' (x, y)'
+                                        : ' (x, y, z)'
+                                      : '')}
+                          </span>
+                        </label>
+                        <div className="graph-math-input-wrap">
+                        <input
+                          type="text"
+                          id="graph-formula"
+                          spellCheck={false}
+                          maxLength={obj.kind === 'Data' ? 2000 : 1000}
+                          value={obj.formula}
+                          onFocus={(e) =>
+                            bindMathTarget(
+                              e.currentTarget,
+                              `${obj.name || obj.kind} · Formula`,
+                              () => obj.formula,
+                              (next) => edit({ formula: next }),
+                            )
+                          }
+                          onChange={(e) => edit({ formula: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          className={`graph-kb-trigger${mathKbOpen && activeMathTargetRef.current?.el?.id === 'graph-formula' ? ' is-active' : ''}`}
+                          aria-label="Open math keyboard for formula"
+                          title="Math keyboard"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() =>
+                            openMathKeyboardFor(
+                              'graph-formula',
+                              `${obj.name || obj.kind} · Formula`,
+                              () => obj.formula,
+                              (next) => edit({ formula: next }),
+                            )
+                          }
+                        >
+                          <Keyboard size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                      </div>
                       {obj.kind === 'Data' &&
                         (() => {
                           const dimCount = mode === '3D' ? 3 : 2;
@@ -1515,23 +1756,59 @@ export default function GraphStudioPage() {
                         })()}
                       {isPlot && (
                         <>
-                          <label htmlFor="graph-domain">{templates[obj.kind][1]}</label>
-                          <input
-                            type="text"
-                            id="graph-domain"
-                            maxLength={256}
-                            placeholder={
-                              obj.kind === 'Function'
-                                ? 'Full view'
-                                : obj.kind === 'Surface'
-                                  ? 'Enter four bounds'
-                                  : obj.kind === 'Implicit'
-                                    ? '-4, 4, -4, 4, -4, 4'
-                                    : '0, 2*pi'
-                            }
-                            value={obj.domain}
-                            onChange={(e) => edit({ domain: e.target.value })}
-                          />
+                          <div className="graph-field">
+                            <label htmlFor="graph-domain">
+                              <Maximize2 size={12} aria-hidden="true" />
+                              <span>
+                                {obj.kind === 'Implicit'
+                                  ? 'Bounds (xMin, xMax, yMin, yMax, zMin, zMax)'
+                                  : templates[obj.kind][1]}
+                              </span>
+                            </label>
+                            <div className="graph-math-input-wrap">
+                              <input
+                                type="text"
+                                id="graph-domain"
+                                maxLength={256}
+                                placeholder={
+                                  obj.kind === 'Function'
+                                    ? 'Full view'
+                                    : obj.kind === 'Surface'
+                                      ? 'Enter four bounds'
+                                      : obj.kind === 'Implicit'
+                                        ? '-4, 4, -4, 4, -4, 4'
+                                        : '0, 2*pi'
+                                }
+                                value={obj.domain}
+                                onFocus={(e) =>
+                                  bindMathTarget(
+                                    e.currentTarget,
+                                    `${obj.name || obj.kind} · Bounds`,
+                                    () => obj.domain,
+                                    (next) => edit({ domain: next }),
+                                  )
+                                }
+                                onChange={(e) => edit({ domain: e.target.value })}
+                              />
+                              <button
+                                type="button"
+                                className={`graph-kb-trigger${mathKbOpen && activeMathTargetRef.current?.el?.id === 'graph-domain' ? ' is-active' : ''}`}
+                                aria-label="Open math keyboard for bounds"
+                                title="Math keyboard"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() =>
+                                  openMathKeyboardFor(
+                                    'graph-domain',
+                                    `${obj.name || obj.kind} · Bounds`,
+                                    () => obj.domain,
+                                    (next) => edit({ domain: next }),
+                                  )
+                                }
+                              >
+                                <Keyboard size={14} aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
                           <details className="worksheet-help">
                             <summary>Formula help</summary>Use *, /, ^, pi, e, sin, cos, tan, asin, acos,
                             atan, ln, log, exp, sqrt, abs, round, floor and ceil. Angles use radians. Try if(x
@@ -1549,7 +1826,10 @@ export default function GraphStudioPage() {
                   {obj.kind !== 'Label' && (
                     <div className="graph-style">
                       <label>
-                        Color
+                        <span className="graph-mini-label">
+                          <Palette size={12} aria-hidden="true" />
+                          Color
+                        </span>
                         <input
                           type="color"
                           value={obj.color}
@@ -1557,7 +1837,10 @@ export default function GraphStudioPage() {
                         />
                       </label>
                       <label>
-                        Width
+                        <span className="graph-mini-label">
+                          <Minus size={12} aria-hidden="true" />
+                          Width ({obj.width})
+                        </span>
                         <input
                           type="range"
                           min="1"
@@ -1567,7 +1850,10 @@ export default function GraphStudioPage() {
                         />
                       </label>
                       <label>
-                        Opacity
+                        <span className="graph-mini-label">
+                          <Blend size={12} aria-hidden="true" />
+                          Opacity ({obj.opacity}%)
+                        </span>
                         <input
                           type="range"
                           min="0"
@@ -1580,7 +1866,7 @@ export default function GraphStudioPage() {
                   )}
                   <ObjectStyle obj={obj} edit={edit} mode={mode} />
                 </fieldset>
-                <div className="graph-row">
+                <div className="graph-check-row">
                   {(['dash', 'label', 'locked'] as const).map((k, i) =>
                     obj.kind === 'Label' && k !== 'locked' ? null : (
                       <label className="worksheet-check" key={k}>
@@ -1607,10 +1893,18 @@ export default function GraphStudioPage() {
                     </button>}
                   </div>
                 )}
-                <div className="graph-row graph-actions">
-                  <button type="button" disabled={objects[0] === obj || obj.locked} onClick={() => reorderObject(-1)}>Send backward</button>
-                  <button type="button" disabled={objects.at(-1) === obj || obj.locked} onClick={() => reorderObject(1)}>Bring forward</button>
+                <div className="graph-actions">
+                  <button type="button" title="Send backward" disabled={objects[0] === obj || obj.locked} onClick={() => reorderObject(-1)}>
+                    <ArrowDown size={13} aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+                  <button type="button" title="Bring forward" disabled={objects.at(-1) === obj || obj.locked} onClick={() => reorderObject(1)}>
+                    <ArrowUp size={13} aria-hidden="true" />
+                    <span>Forward</span>
+                  </button>
                   <button
+                    type="button"
+                    title="Duplicate object"
                     disabled={objects.length >= objectLimit}
                     onClick={() => {
                       const copy = {
@@ -1624,9 +1918,13 @@ export default function GraphStudioPage() {
                       select(copy.id);
                     }}
                   >
-                    Duplicate
+                    <Copy size={13} aria-hidden="true" />
+                    <span>Copy</span>
                   </button>
                   <button
+                    type="button"
+                    className="is-danger"
+                    title="Remove object"
                     disabled={obj.locked}
                     onClick={() => {
                       setEditing(null);
@@ -1636,7 +1934,8 @@ export default function GraphStudioPage() {
                       change({ objects: objects.filter((o) => o.id !== obj.id && (!removeAll || !affected.has(o.id))) });
                     }}
                   >
-                    Remove
+                    <Trash2 size={13} aria-hidden="true" />
+                    <span>Remove</span>
                   </button>
                 </div>
               </div>
@@ -1644,8 +1943,17 @@ export default function GraphStudioPage() {
             <div className="worksheet-section-bar graph-sliders">
               <h2>Sliders</h2>
               {nextSlider && (
-                <button onClick={() => change({ sliders: { ...sliders, [nextSlider]: { ...slider } } })}>
-                  {'+\u00A0\u00A0Add '}{nextSlider}
+                <button
+                  type="button"
+                  className="graph-icon-btn is-primary"
+                  title={`Add slider ${nextSlider}`}
+                  aria-label={`Add slider ${nextSlider}`}
+                  onClick={() => change({ sliders: { ...sliders, [nextSlider]: { ...slider } } })}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
                 </button>
               )}
             </div>
@@ -1676,44 +1984,77 @@ export default function GraphStudioPage() {
                   </button>
                 </div>
                 <details>
-                  <summary>Range and step</summary>
+                  <summary>Name, range and step</summary>
                   <form
-                    className="graph-style"
-                    key={[s.min, s.max, s.step].join()}
+                    className="graph-style graph-slider-form"
+                    key={[k, s.min, s.max, s.step].join()}
+                    onChange={() => setDirtySliders((prev) => (prev[k] ? prev : { ...prev, [k]: true }))}
                     onSubmit={(e) => {
                       e.preventDefault();
                       const data = new FormData(e.currentTarget);
+                      const nextName = String(data.get('name') || '').trim();
+                      if (!isValidSliderName(nextName)) {
+                        return setMessage('Use a valid slider name (e.g. a, u, k, r — not x, y, z, t, pi, or e).');
+                      }
+                      if (nextName !== k && sliders[nextName]) {
+                        return setMessage(`Slider "${nextName}" already exists.`);
+                      }
                       const min = Number(data.get('min')),
                         max = Number(data.get('max')),
                         step = Number(data.get('step'));
                       if (!(min < max && step > 0 && step <= max - min && Number.isFinite(max - min)))
                         return setMessage('Check the slider bounds and step.');
-                      change({ sliders: { ...sliders, [k]: { min, max, step, value: min } } });
+                      const nextSliders: Record<string, typeof s> = {};
+                      const clampedVal = Math.min(max, Math.max(min, s.value));
+                      for (const [key, val] of Object.entries(sliders)) {
+                        if (key === k) nextSliders[nextName] = { min, max, step, value: clampedVal };
+                        else nextSliders[key] = val;
+                      }
+                      change({ sliders: nextSliders });
+                      if (play === k) setPlay(nextName);
+                      setDirtySliders((prev) => ({ ...prev, [k]: false, [nextName]: false }));
                     }}
                   >
+                    <label>
+                      name
+                      <input type="text" name="name" maxLength={16} defaultValue={k} required />
+                    </label>
                     {(['min', 'max', 'step'] as const).map((n) => (
                       <label key={n}>
                         {n}
                         <input name={n} type="number" step="any" required defaultValue={s[n]} />
                       </label>
                     ))}
-                    <button>Apply</button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = { ...sliders };
-                        delete next[k];
-                        change({ sliders: next });
-                      }}
-                    >
-                      Remove
-                    </button>
+                    <div className="graph-slider-actions">
+                      {dirtySliders[k] && (
+                        <button type="submit" className="graph-icon-btn is-primary" title="Apply slider changes" aria-label="Apply slider changes">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="graph-icon-btn is-danger"
+                        title="Remove slider"
+                        aria-label="Remove slider"
+                        onClick={() => {
+                          const next = { ...sliders };
+                          delete next[k];
+                          change({ sliders: next });
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z" />
+                        </svg>
+                      </button>
+                    </div>
                   </form>
                 </details>
               </div>
             ))}
           </section>
-          <section className="worksheet-card graph-preview">
+          <section ref={graphPane} className="worksheet-card graph-preview">
             <div className="graph-row graph-bar">
               <button
                 ref={hamburgerRef}
@@ -1737,6 +2078,7 @@ export default function GraphStudioPage() {
                     className={mode === m ? 'is-active' : ''}
                     onClick={() => {
                       activateTool(null);
+                      setTool3D(null);
                       commit({ ...project, mode: m });
                       selectMany([]);
                       select('');
@@ -1747,28 +2089,98 @@ export default function GraphStudioPage() {
                 ))}
               </div>
               <span />
-              {mode === '2D' && (
-                <div className="graph-tools-wrap" ref={toolsRef}>
-                  <button
-                    type="button"
-                    className="graph-gear"
-                    title={activeToolLabel ? `Tools: ${activeToolLabel}` : 'Geometry tools'}
-                    aria-label={activeToolLabel ? `Tools: ${activeToolLabel}` : 'Geometry tools'}
-                    aria-expanded={toolsOpen}
-                    aria-pressed={activeToolLabel !== null}
-                    onClick={() => {
-                      setToolSearch('');
-                      setToolsOpen((prev) => !prev);
-                    }}
-                  >
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                    </svg>
-                  </button>
-                  {toolsOpen && (
+              <div className="graph-tools-wrap" ref={toolsRef}>
+                <button
+                  type="button"
+                  className="graph-gear"
+                  title={
+                    mode === '3D'
+                      ? tool3D
+                        ? `Tools: ${tool3D.tool.name}`
+                        : '3D tools'
+                      : activeToolLabel
+                        ? `Tools: ${activeToolLabel}`
+                        : 'Geometry tools'
+                  }
+                  aria-label={mode === '3D' ? '3D tools' : activeToolLabel ? `Tools: ${activeToolLabel}` : 'Geometry tools'}
+                  aria-expanded={toolsOpen}
+                  aria-pressed={mode === '3D' ? tool3D !== null : activeToolLabel !== null}
+                  onClick={() => {
+                    setToolSearch('');
+                    setToolsOpen((prev) => !prev);
+                  }}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </button>
+                {toolsOpen && mode === '3D' && (
+                  <div className="graph-tools-card" role="menu" aria-label="3D tools">
+                    <div className="graph-tools-search">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                      <input
+                        type="search"
+                        value={toolSearch}
+                        onChange={(e) => setToolSearch(e.target.value)}
+                        placeholder="Search 3D tools..."
+                        aria-label="Search 3D tools"
+                        autoFocus
+                      />
+                    </div>
+                    {(() => {
+                      const q = toolSearch.trim().toLowerCase();
+                      const groups = TOOL_CATEGORIES_3D.map((category) => ({
+                        category,
+                        items: TOOLS_3D.filter(
+                          (t) =>
+                            t.category === category &&
+                            (!q || t.name.toLowerCase().includes(q) || category.toLowerCase().includes(q)),
+                        ),
+                      })).filter((g) => g.items.length > 0);
+
+                      if (!groups.length) {
+                        return <p className="graph-tools-empty">No matching tools found.</p>;
+                      }
+                      return groups.map(({ category, items }) => (
+                        <div key={category} className="graph-tools-group">
+                          <div className="graph-tools-cat">{category}</div>
+                          <div className="graph-tools-grid">
+                            {items.map((t) => (
+                              <button
+                                key={t.name}
+                                type="button"
+                                role="menuitem"
+                                className={`graph-tool-tile${tool3D?.tool.name === t.name ? ' is-active' : ''}`}
+                                onClick={() => {
+                                  setToolsOpen(false);
+                                  setConstructionError('');
+                                  setConstructionInfoOpen(false);
+                                  setTool3D({
+                                    tool: t,
+                                    inputs: t.inputs.map(() => ''),
+                                    params: (t.params ?? []).map((p) => p.defaultValue),
+                                  });
+                                }}
+                              >
+                                <span className="graph-tool-icon">
+                                  <ToolIcon name={t.name} category={category} />
+                                </span>
+                                <span className="graph-tool-label">{t.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                )}
+                {toolsOpen && mode === '2D' && (
                     <div className="graph-tools-card" role="menu" aria-label="Geometry tools">
                       <div className="graph-tools-search">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1887,7 +2299,6 @@ export default function GraphStudioPage() {
                     </div>
                   )}
                 </div>
-              )}
               {midpointMode && mode === '2D' && (
                 <small className="graph-intersect-hint">
                   {midpointFirstId
@@ -1979,6 +2390,24 @@ export default function GraphStudioPage() {
                 />
               )}
               <button
+                type="button"
+                className="graph-gear"
+                title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                aria-pressed={isFullscreen}
+                onClick={toggleFullscreen}
+              >
+                {isFullscreen ? (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+                  </svg>
+                ) : (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                  </svg>
+                )}
+              </button>
+              <button
                 ref={gear}
                 className="graph-gear"
                 title="Graph settings and export"
@@ -2032,12 +2461,105 @@ export default function GraphStudioPage() {
                 </div>
               </form>
             )}
+            {mode === '3D' && tool3D && (
+              <form
+                className="graph-construction-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  try {
+                    const selectedInputs = tool3D.tool.inputs.map((spec, idx) => {
+                      const found = objects.find((o) => o.id === tool3D.inputs[idx]);
+                      if (!found) throw Error(`Choose ${spec.label}.`);
+                      return found;
+                    });
+                    const created = tool3D.tool.build(selectedInputs, tool3D.params, constants, objects.length);
+                    if (objects.length + created.length > objectLimit) {
+                      throw Error('Object limit reached.');
+                    }
+                    change({ objects: [...objects, ...created] });
+                    select(created[0].id);
+                    setConstructionError('');
+                    setTool3D(null);
+                  } catch (err) {
+                    setConstructionError(err instanceof Error ? err.message : 'Could not construct 3D object.');
+                  }
+                }}
+              >
+                <div className="graph-construction-head">
+                  <strong>{tool3D.tool.name}</strong>
+                  <button
+                    type="button"
+                    className="graph-info-btn"
+                    aria-label="How to use this tool"
+                    title="How to use this tool"
+                    aria-expanded={constructionInfoOpen}
+                    onClick={() => setConstructionInfoOpen((prev) => !prev)}
+                  >
+                    i
+                  </button>
+                </div>
+                {constructionInfoOpen && <p className="graph-construction-guide">{tool3D.tool.guide}</p>}
+                <div className="graph-construction-fields">
+                  {tool3D.tool.inputs.map((spec, idx) => {
+                    const choices = objects.filter((o) => spec.accept.includes(o.kind as never));
+                    return (
+                      <label key={idx}>
+                        {spec.label}
+                        <CustomSelect
+                          ariaLabel={spec.label}
+                          placement="up"
+                          value={tool3D.inputs[idx]}
+                          placeholder={`Choose ${spec.label.toLowerCase()}`}
+                          options={choices.map((c) => ({ value: c.id, label: c.name }))}
+                          onChange={(val) => {
+                            const next = [...tool3D.inputs];
+                            next[idx] = val;
+                            setTool3D({ ...tool3D, inputs: next });
+                            setConstructionError('');
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                  {(tool3D.tool.params ?? []).map((p, idx) => (
+                    <label key={p.label} className="is-compact">
+                      {p.label}
+                      <input
+                        type="text"
+                        value={tool3D.params[idx] ?? p.defaultValue}
+                        onChange={(e) => {
+                          const next = [...tool3D.params];
+                          next[idx] = e.target.value;
+                          setTool3D({ ...tool3D, params: next });
+                          setConstructionError('');
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+                {constructionError && <small role="alert" className="worksheet-error">{constructionError}</small>}
+                <div className="graph-row">
+                  <button type="submit" className="graph-construct-btn">Construct</button>
+                  <button type="button" onClick={() => { setTool3D(null); setConstructionError(''); }}>Cancel</button>
+                </div>
+              </form>
+            )}
             {mode === '2D' && freePointMode && <small className="graph-intersect-hint">Click the graph to place points. Press Esc to finish.</small>}
             {replay && <small className="graph-intersect-hint" aria-live="polite">History step {replay.step + 1} of {replay.frames.length}</small>}
-            <svg
-              ref={svg}
-              aria-label={mode + ' graph'}
-              viewBox={[0, 0, replayScene?.frame.W ?? frame.W, replayScene?.frame.H ?? frame.H].join(' ')}
+            <div className="graph-stage" style={{ background: v.background }}>
+              {mode === '3D' && !replay && (
+                <canvas
+                  ref={glCanvas}
+                  className="graph-gl-canvas"
+                  width={frame.W}
+                  height={frame.H}
+                  aria-hidden="true"
+                />
+              )}
+              <svg
+                ref={svg}
+                aria-label={mode + ' graph'}
+                viewBox={[0, 0, replayScene?.frame.W ?? frame.W, replayScene?.frame.H ?? frame.H].join(' ')}
               fontFamily="Arial, sans-serif"
               fontSize="18"
               onPointerDown={(e) => {
@@ -2565,6 +3087,7 @@ export default function GraphStudioPage() {
                 </g>
               )}
             </svg>
+            </div>
             <div className="graph-zoom-float" role="group" aria-label="Zoom controls">
               <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(0.8)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -2626,10 +3149,13 @@ export default function GraphStudioPage() {
                     : 'Drag to rotate. Shift + drag to pan.'}
                 </small>
               </div>
-              {axes && <AxisSettings v={v} camera={camera} frame={frame} axes={axes} />}
+              <AxisSettings v={v} camera={camera} frame={frame} axes={axes} mode={mode} />
               {(!axes || !v.heightSpan) && (
-                <details>
-                  <summary>View settings</summary>
+                <details className="graph-view-details">
+                  <summary>
+                    <Eye size={15} aria-hidden="true" />
+                    <span>View settings</span>
+                  </summary>
                   <div className="graph-style">
                     {(mode === '2D'
                       ? (['x', 'y', 'span'] as const)
@@ -2690,12 +3216,15 @@ export default function GraphStudioPage() {
                   Transparent
                 </label>
                 <button
-                  className="worksheet-primary"
+                  className="worksheet-primary graph-export-btn"
                   disabled={
                     (!v.axes && !v.grid && !objects.some((o) => o.visible)) ||
                     objects.some((o) => o.visible && errors.has(o.id))
                   }
-                  onClick={() =>
+                  onClick={() => {
+                    if (mode === '3D' && webglReady) {
+                      flushSync(() => setExporting(true));
+                    }
                     exportGraph(svg.current!, format, exportWidth(width), white)
                       .then(() => {
                         if (shouldTriggerFeedback('graph_studio', 1, true)) setFbOpen(true);
@@ -2703,9 +3232,11 @@ export default function GraphStudioPage() {
                       .catch(() =>
                         setMessage('Export failed. Try a smaller image.'),
                       )
-                  }
+                      .finally(() => setExporting(false));
+                  }}
                 >
-                  Export {format}
+                  <Download size={15} aria-hidden="true" />
+                  <span>Export {format}</span>
                 </button>
               </div>
               <p className="worksheet-help">
@@ -2720,6 +3251,17 @@ export default function GraphStudioPage() {
       <AiAuthModal open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={() => setAiOpen(true)} />
       <AiPricingModal open={pricingOpen} onClose={() => setPricingOpen(false)} dailyUsed={dailyUsed} />
       <FeedbackModal open={fbOpen} onClose={() => setFbOpen(false)} tool="graph-studio" />
+      <MathKeyboard
+        isOpen={mathKbOpen}
+        mode={mode}
+        targetLabel={mathKbTargetLabel}
+        onClose={() => setMathKbOpen(false)}
+        onInsert={insertIntoMathTarget}
+        onBackspace={backspaceMathTarget}
+        onMoveCursor={moveMathCursor}
+        onClear={clearMathTarget}
+        onLoadPreset={handleLoadPreset}
+      />
     </main>
   );
 }

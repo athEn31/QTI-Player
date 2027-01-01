@@ -48,11 +48,8 @@
 }
 
 .custom-select-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 900;
-  min-width: 100%;
+  position: fixed;
+  z-index: 2000;
   width: max-content;
   max-width: min(90vw, 22rem);
   max-height: 16rem;
@@ -64,11 +61,7 @@
   border: 1px solid var(--line, #cbd7e5);
   border-radius: 16px;
   box-shadow: 0 14px 34px rgb(21 41 75 / 0.14);
-}
-
-.custom-select.is-up .custom-select-menu {
-  top: auto;
-  bottom: calc(100% + 6px);
+  font-family: Figtree, "Segoe UI Variable Text", "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 
 .custom-select-option {

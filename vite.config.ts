@@ -8,7 +8,7 @@ function localApiPlugin(): Plugin {
     configureServer(server) {
       const env = loadEnv('development', process.cwd(), '')
       for (const [k, v] of Object.entries(env)) {
-        if (!(k in process.env)) process.env[k] = v
+        process.env[k] = v
       }
 
       server.middlewares.use('/api/ai-fix', (req, res) => {

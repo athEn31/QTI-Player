@@ -53,8 +53,8 @@ export function extractImplicit3DMesh(
     if (hit) return hit;
   }
   const [xMin, xMax, yMin, yMax, zMin, zMax] = bounds;
-  // Keep default 28 fast while letting higher Detail options (56, 72) produce smoother surfaces
-  const n = Math.max(10, Math.min(34, Math.round(resolution * 0.52)));
+  // Keep default 28 fast while letting higher Detail options (up to 200) produce ultra-smooth WebGL surfaces
+  const n = Math.max(10, Math.min(68, Math.round(resolution * 0.5)));
   const dx = (xMax - xMin) / n;
   const dy = (yMax - yMin) / n;
   const dz = (zMax - zMin) / n;

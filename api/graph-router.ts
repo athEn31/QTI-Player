@@ -48,7 +48,7 @@ const KIND_RULES: Record<string, string> = {
     'Implicit: equation "lhs = rhs" in x, y (2D) or x, y, z (3D). In 3D use 6-number domain "xMin, xMax, yMin, yMax, zMin, zMax".',
   Polar: 'Polar (2D): r(t) using variable t (NOT theta) and domain "0, 2*pi".',
   Parametric:
-    'Parametric: "x(t); y(t)" (2D) or "x(t); y(t); z(t)" (3D) using variable t and domain "tMin, tMax".',
+    'Parametric: "x(t); y(t)" (2D) or "x(t); y(t); z(t)" (3D curve, domain "tMin, tMax") or "x(u,v); y(u,v); z(u,v)" (3D surface, 4-number domain "uMin, uMax, vMin, vMax").',
   Data: 'Data: semicolon-separated points "x1, y1; x2, y2" (2D) or "x1, y1, z1; x2, y2, z2" (3D).',
   Point: 'Point: "x, y" (2D) or "x, y, z" (3D).',
   Line: 'Line: two points "x1, y1; x2, y2" (2D) or "x1, y1, z1; x2, y2, z2" (3D).',
@@ -264,9 +264,10 @@ export function validateGraphProjectJson(jsonStr: string): string | null {
       } else if (kind === 'Surface') {
         compile(formula.replace(/^\s*(?:z|[a-zA-Z]\w*\s*\(\s*x\s*,\s*y\s*\))\s*=/, ''), constants, 'xy');
       } else if (kind === 'Parametric') {
-        const parts = formula.split(';').map((s) => s.trim()).filter(Boolean);
+        const parts = formula.split(';').map((s) => s.trim().replace(/^\s*[xyz]\s*=/i, '')).filter(Boolean);
         if (parts.length !== (mode === '3D' ? 3 : 2)) return 'Parametric dimension mismatch';
-        for (const p of parts) compile(p, constants, 't');
+        const isUV = mode === '3D' && (/\b[uv]\b/.test(formula) || String(obj.domain || '').split(/[,;]/).filter((s) => s.trim()).length === 4);
+        for (const p of parts) compile(p, constants, isUV ? 'uv' : 't');
       } else if (kind === 'Implicit') {
         const sides = formula.split('=');
         if (sides.length > 2) return 'Too many = signs';
