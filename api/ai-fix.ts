@@ -370,7 +370,15 @@ export default async function handler(req: ReqLike, res: ResLike) {
       }
     } else {
       systemPrompt =
-        'You are an expert IMS QTI 2.1, 2.2, and 3.0 XML editor. Apply the user instruction to the provided QTI XML accurately while preserving existing structure and attributes unless asked to change them. To respond as fast as possible, return ONLY a JSON object with minimal search-and-replace patches: {"patches":[{"search":"exact substring from input XML","replace":"new substring"}]}. Keep "search" short but unique. Only if the entire document must be rewritten, return {"fullXml":"<...>"}. No markdown or extra text.';
+        'You are an expert IMS QTI 2.1, 2.2, and 3.0 XML editor. Apply the user instruction to the provided QTI XML accurately while preserving existing structure and attributes unless asked to change them.\n' +
+        'Renderer DOM & CSS rules (important when styling or targeting elements):\n' +
+        '- For standalone XML, put CSS inside <style>...</style> in itemBody/qti-item-body (or data:text/css on qti-stylesheet/stylesheet); external href stylesheets only resolve inside ZIP packages.\n' +
+        '- Item CSS is automatically scoped to .qti-item-scope, and #id selectors are automatically rewritten to #q-id.\n' +
+        '- QTI tags are rendered into HTML with these classes (do NOT write CSS selectors for raw QTI tag names like qti-gap or associableHotspot):\n' +
+        '  * Gap match / graphic gap match: .x-gap (text gap), .x-dropzone (graphic drop zone), .x-tray (tile tray), .x-tile (draggable tile), .x-stage (graphic stage).\n' +
+        '  * Choice / order / hotspot: .x-choices, .x-choice, .x-order, .x-hotspot-shape, .x-prompt, .x-stim (passage), .x-fbcard (feedback).\n' +
+        '- Inline style="..." and class="..." attributes on QTI elements are preserved on their rendered HTML elements.\n' +
+        'To respond as fast as possible, return ONLY a JSON object with minimal search-and-replace patches: {"patches":[{"search":"exact substring from input XML","replace":"new substring"}]}. Keep "search" short but unique. Only if the entire document must be rewritten, return {"fullXml":"<...>"}. No markdown or extra text.';
     }
 
     const userPrompt = `Instruction: ${instruction}\n\n${target === 'graph' ? 'Graph JSON' : 'QTI XML'}:\n${sourceText}`;
