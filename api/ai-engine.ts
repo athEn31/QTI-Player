@@ -153,8 +153,7 @@ async function callOpenRouter(
     body: JSON.stringify({
       model,
       temperature: 0,
-      max_tokens: 2048,
-      reasoning: { effort: 'none' },
+      max_tokens: 4096,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
