@@ -27,6 +27,56 @@ interface PatchOp {
   replace?: string;
 }
 
+const VOID_HTML_TAGS = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'col', 'area', 'base', 'embed', 'param', 'source', 'track', 'wbr']);
+const QTI_ROOT_TAGS = new Set([
+  'assessmentitem',
+  'qti-assessment-item',
+  'assessmenttest',
+  'qti-assessment-test',
+  'assessmentsection',
+  'qti-assessment-section',
+  'rubricblock',
+  'qti-rubric-block',
+  'itembody',
+  'qti-item-body',
+  'qti-assessment-stimulus',
+  'assessmentstimulus',
+]);
+
+function isValidQtiXml(xml: string): boolean {
+  const trimmed = xml.trim();
+  if (!trimmed.startsWith('<') || !trimmed.endsWith('>')) return false;
+  const cleaned = trimmed
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')
+    .replace(/<\?[\s\S]*?\?>/g, '')
+    .trim();
+  if (!cleaned.startsWith('<')) return false;
+
+  const stack: string[] = [];
+  let rootTag = '';
+  const tagRe = /<\/?([a-zA-Z][\w:-]*)(?:\s[^<>]*?)?\/?>/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(cleaned)) !== null) {
+    const full = m[0];
+    const name = m[1].toLowerCase();
+    const isClose = full.startsWith('</');
+    const isSelfClose = full.endsWith('/>') || VOID_HTML_TAGS.has(name);
+    if (!rootTag) {
+      if (isClose) return false;
+      rootTag = name;
+      if (!QTI_ROOT_TAGS.has(rootTag)) return false;
+    }
+    if (isClose) {
+      const top = stack.pop();
+      if (top !== name) return false;
+    } else if (!isSelfClose) {
+      stack.push(name);
+    }
+  }
+  return Boolean(rootTag) && stack.length === 0;
+}
+
 function applyPatches(xml: string, raw: string): string | null {
   const trimmed = raw.trim();
   const fencedJson = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
@@ -37,7 +87,7 @@ function applyPatches(xml: string, raw: string): string | null {
       const parsed = JSON.parse(jsonCandidate) as { patches?: PatchOp[]; fullXml?: string } | PatchOp[];
       if (!Array.isArray(parsed) && typeof parsed.fullXml === 'string') {
         const full = extractXml(parsed.fullXml);
-        if (full.startsWith('<')) return full;
+        return isValidQtiXml(full) ? full : null;
       }
       const patches = Array.isArray(parsed) ? parsed : parsed.patches;
       if (Array.isArray(patches) && patches.length > 0) {
@@ -59,15 +109,16 @@ function applyPatches(xml: string, raw: string): string | null {
             }
           }
         }
-        if (applied > 0 && updated.trim().startsWith('<')) return updated;
+        return applied > 0 && isValidQtiXml(updated) ? updated : null;
       }
+      return null;
     } catch {
-      /* fall through to full XML extraction */
+      return null;
     }
   }
 
   const full = extractXml(raw);
-  return full.startsWith('<') ? full : null;
+  return isValidQtiXml(full) ? full : null;
 }
 
 function applyGraphPatches(jsonStr: string, raw: string): string | null {

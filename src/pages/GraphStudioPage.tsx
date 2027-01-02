@@ -308,7 +308,21 @@ export default function GraphStudioPage() {
       listener.subscription.unsubscribe();
     };
   }, []);
-  function handleAiButtonClick() {
+
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    const refresh = () => {
+      void getUserRequestCount(userId).then((usage) => {
+        setRequestCount(usage.total);
+        setDailyUsed(usage.daily);
+      });
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [session?.user?.id]);
+
+  async function handleAiButtonClick() {
     if (!isSupabaseConfigured || !supabase) {
       setMessage(GENERIC_AI_ERROR);
       return;
@@ -319,6 +333,9 @@ export default function GraphStudioPage() {
     }
     setAiError('');
     setAiOpen((prev) => !prev);
+    const usage = await getUserRequestCount(session.user.id);
+    setRequestCount(usage.total);
+    setDailyUsed(usage.daily);
   }
   async function handleRunAiFix() {
     if (!session) {
@@ -326,8 +343,13 @@ export default function GraphStudioPage() {
       return;
     }
     if (dailyUsed >= FREE_DAILY_LIMIT) {
-      setPricingOpen(true);
-      return;
+      const latest = await getUserRequestCount(session.user.id);
+      setRequestCount(latest.total);
+      setDailyUsed(latest.daily);
+      if (latest.daily >= FREE_DAILY_LIMIT) {
+        setPricingOpen(true);
+        return;
+      }
     }
     const instruction = aiPrompt.trim();
     if (!instruction || aiFixing) return;

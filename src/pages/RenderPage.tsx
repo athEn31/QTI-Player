@@ -196,14 +196,17 @@ export default function RenderPage() {
     }
   }
 
-  const handleAiButtonClick = () => {
+  const handleAiButtonClick = async () => {
     if (!session) {
       setAuthErr('')
       setAuthMsg('')
       setAuthOpen(true)
       return
     }
-    if (dailyUsed >= FREE_DAILY_LIMIT) {
+    const latest = await getUserRequestCount(session.user.id)
+    setRequestCount(latest.total)
+    setDailyUsed(latest.daily)
+    if (latest.daily >= FREE_DAILY_LIMIT) {
       setPricingOpen(true)
       return
     }
@@ -270,8 +273,13 @@ export default function RenderPage() {
       return
     }
     if (dailyUsed >= FREE_DAILY_LIMIT) {
-      setPricingOpen(true)
-      return
+      const latest = await getUserRequestCount(session.user.id)
+      setRequestCount(latest.total)
+      setDailyUsed(latest.daily)
+      if (latest.daily >= FREE_DAILY_LIMIT) {
+        setPricingOpen(true)
+        return
+      }
     }
     const xmlEl = root.querySelector<HTMLTextAreaElement>('#xml')
     const errEl = root.querySelector<HTMLElement>('#err')
