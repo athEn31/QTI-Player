@@ -278,9 +278,18 @@ export default function GraphStudioPage() {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiFixing, setAiFixing] = useState(false);
+  const [aiSlow, setAiSlow] = useState(false);
   const [aiError, setAiError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
+  useEffect(() => {
+    if (!aiFixing) {
+      setAiSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAiSlow(true), 45_000);
+    return () => window.clearTimeout(timer);
+  }, [aiFixing]);
   useEffect(() => {
     const client = supabase;
     if (!client) return;
@@ -1215,6 +1224,9 @@ export default function GraphStudioPage() {
             <div className="graph-ai-overlay" aria-live="polite">
               <div className="graph-ai-scan" />
               <span>AI is updating your graph...</span>
+              {aiSlow && (
+                <p className="graph-ai-slow-hint">Upgrade for faster response</p>
+              )}
             </div>
           )}
           <section ref={editorRef} className={`worksheet-card graph-editor${mobileObjectsOpen ? ' is-mobile-open' : ''}`}>

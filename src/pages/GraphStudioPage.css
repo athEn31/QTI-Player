@@ -1021,6 +1021,18 @@
   overflow: hidden;
 }
 
+.graph-ai-slow-hint {
+  position: relative;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #15294b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(21, 41, 75, 0.12);
+}
+
 .graph-ai-scan {
   position: absolute;
   inset: 0;

@@ -96,6 +96,16 @@ export default function RenderPage() {
   const [aiOpen, setAiOpen] = useState(false)
   const [aiPrompt, setAiPrompt] = useState('')
   const [aiFixing, setAiFixing] = useState(false)
+  const [aiSlow, setAiSlow] = useState(false)
+
+  useEffect(() => {
+    if (!aiFixing) {
+      setAiSlow(false)
+      return
+    }
+    const timer = window.setTimeout(() => setAiSlow(true), 45_000)
+    return () => window.clearTimeout(timer)
+  }, [aiFixing])
 
   usePageMeta({
     title: 'QTI Renderer | Online QTI 3.0 & 2.1 XML Player — QTI Elite',
@@ -351,9 +361,14 @@ export default function RenderPage() {
             />
             {aiFixing && (
               <div className="ai-fix-overlay" role="status" aria-live="polite">
-                <div className="ai-fix-status">
-                  <span className="ai-spin" aria-hidden="true" />
-                  AI is fixing your QTI code…
+                <div className="ai-fix-status-stack">
+                  <div className="ai-fix-status">
+                    <span className="ai-spin" aria-hidden="true" />
+                    AI is fixing your QTI code…
+                  </div>
+                  {aiSlow && (
+                    <p className="ai-fix-slow-hint">Upgrade for faster response</p>
+                  )}
                 </div>
               </div>
             )}

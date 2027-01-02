@@ -199,7 +199,7 @@ export async function runWithAiEngine<T>(opts: {
   });
 
   let lastError = 'All configured AI providers and keys failed.';
-  const deadline = Date.now() + 8500;
+  const deadline = Date.now() + 300_000;
 
   for (const slot of orderedSlots) {
     if (Date.now() >= deadline) break;
@@ -210,7 +210,7 @@ export async function runWithAiEngine<T>(opts: {
         const remaining = deadline - Date.now();
         if (remaining < 1500) break;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), Math.min(6000, remaining));
+        const timer = setTimeout(() => controller.abort(), Math.min(60_000, remaining));
         try {
           const res =
             slot.provider === 'gemini'
